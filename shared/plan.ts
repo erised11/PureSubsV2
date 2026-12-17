@@ -4,8 +4,11 @@
 /** RevenueCat entitlement identifier that unlocks PureSubs Plus. */
 export const PLUS_ENTITLEMENT = 'plus';
 
-/** Distinct titles (movie, or one TV episode) a free account can download per calendar month. */
-export const FREE_TITLES_PER_MONTH = 2;
+/**
+ * Distinct titles (movie, or one TV episode) a free account can download per calendar month.
+ * null = no limit (the current plan: downloads are free while the business model is decided).
+ */
+export const FREE_TITLES_PER_MONTH = null as number | null;
 
 export interface TitleRef {
   type: 'movie' | 'tv';
@@ -38,7 +41,7 @@ export interface QuotaDecision {
   allowed: boolean;
   /** True when this download uses up one of the free titles. */
   consumesFreeTitle: boolean;
-  /** Free titles left this month after this download (Infinity for Plus). */
+  /** Free titles left this month after this download (Infinity for Plus or when there's no limit). */
   remaining: number;
 }
 
@@ -46,13 +49,18 @@ export interface QuotaDecision {
  * Can this user download this title now?
  * @param titlesThisMonth distinct title keys already downloaded this calendar month
  */
-export function decideDownload(isPlus: boolean, titlesThisMonth: string[], key: string): QuotaDecision {
-  if (isPlus) return { allowed: true, consumesFreeTitle: false, remaining: Infinity };
+export function decideDownload(
+  isPlus: boolean,
+  titlesThisMonth: string[],
+  key: string,
+  limit: number | null = FREE_TITLES_PER_MONTH,
+): QuotaDecision {
+  if (isPlus || limit === null) return { allowed: true, consumesFreeTitle: false, remaining: Infinity };
   const used = new Set(titlesThisMonth);
   if (used.has(key)) {
-    return { allowed: true, consumesFreeTitle: false, remaining: Math.max(0, FREE_TITLES_PER_MONTH - used.size) };
+    return { allowed: true, consumesFreeTitle: false, remaining: Math.max(0, limit - used.size) };
   }
-  const left = FREE_TITLES_PER_MONTH - used.size;
+  const left = limit - used.size;
   if (left <= 0) return { allowed: false, consumesFreeTitle: false, remaining: 0 };
   return { allowed: true, consumesFreeTitle: true, remaining: left - 1 };
 }

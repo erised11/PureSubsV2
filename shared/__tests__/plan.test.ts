@@ -12,19 +12,28 @@ describe('plan rules', () => {
     expect(nextMonthStartUtc(d).toISOString()).toBe('2027-01-01T00:00:00.000Z');
   });
 
-  it('gives free users two distinct titles a month', () => {
-    expect(FREE_TITLES_PER_MONTH).toBe(2);
-    expect(decideDownload(false, [], 'movie:1')).toEqual({ allowed: true, consumesFreeTitle: true, remaining: 1 });
-    expect(decideDownload(false, ['movie:1'], 'movie:2')).toEqual({
+  it('has no free limit right now', () => {
+    expect(FREE_TITLES_PER_MONTH).toBeNull();
+    const many = Array.from({ length: 50 }, (_, i) => `movie:${i}`);
+    expect(decideDownload(false, many, 'movie:999')).toEqual({
+      allowed: true,
+      consumesFreeTitle: false,
+      remaining: Infinity,
+    });
+  });
+
+  it('enforces a monthly limit when one is set', () => {
+    expect(decideDownload(false, [], 'movie:1', 2)).toEqual({ allowed: true, consumesFreeTitle: true, remaining: 1 });
+    expect(decideDownload(false, ['movie:1'], 'movie:2', 2)).toEqual({
       allowed: true,
       consumesFreeTitle: true,
       remaining: 0,
     });
-    expect(decideDownload(false, ['movie:1', 'movie:2'], 'movie:3').allowed).toBe(false);
+    expect(decideDownload(false, ['movie:1', 'movie:2'], 'movie:3', 2).allowed).toBe(false);
   });
 
   it('lets free users re-download a title they already used', () => {
-    expect(decideDownload(false, ['movie:1', 'movie:2'], 'movie:1')).toEqual({
+    expect(decideDownload(false, ['movie:1', 'movie:2'], 'movie:1', 2)).toEqual({
       allowed: true,
       consumesFreeTitle: false,
       remaining: 0,
@@ -32,7 +41,7 @@ describe('plan rules', () => {
   });
 
   it('never limits Plus', () => {
-    expect(decideDownload(true, ['a', 'b', 'c'], 'd')).toMatchObject({ allowed: true, consumesFreeTitle: false });
+    expect(decideDownload(true, ['a', 'b', 'c'], 'd', 2)).toMatchObject({ allowed: true, consumesFreeTitle: false });
   });
 
   it('checks expiry', () => {

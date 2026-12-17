@@ -137,7 +137,8 @@ export interface Me {
   userId: string;
   plus: boolean;
   plusExpiresAt: string | null;
-  freeTitlesLimit: number;
+  /** null = free downloads are unlimited. */
+  freeTitlesLimit: number | null;
   freeTitlesUsed: number;
   resetsAt: string;
 }

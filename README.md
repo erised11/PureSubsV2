@@ -35,7 +35,7 @@ iPhone subscriptions), and RevenueCat tells the API about them by webhook.
 |---|---|
 | Sign-in: email code, Google, Apple | Cognito user pool (`terraform/modules/cognito`), app code in `src/auth/` |
 | Subtitle search + download, free quota, `/me`, account deletion, RevenueCat webhook | `backend/` |
-| Plan rules (2 free titles a month), webhook mapping, OpenSubtitles client | `shared/` (used by app and API) |
+| Plan rules (free monthly limit, currently none), webhook mapping, OpenSubtitles client | `shared/` (used by app and API) |
 | Purchases, paywall | `src/billing/`, `src/app/paywall.tsx` |
 
 Setup order:

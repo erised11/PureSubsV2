@@ -47,7 +47,10 @@ export function AccountCard() {
       <View style={s.card}>
         <Text style={s.title}>Account</Text>
         <Text style={s.body}>
-          Sign in to download subtitles. Free accounts get {FREE_TITLES_PER_MONTH} titles a month.
+          Sign in to download subtitles.
+          {FREE_TITLES_PER_MONTH === null
+            ? ' Downloads are free.'
+            : ` Free accounts get ${FREE_TITLES_PER_MONTH} titles a month.`}
         </Text>
         <PrimaryButton label="Sign in" icon="person-circle-outline" onPress={() => router.push('/sign-in')} />
       </View>
@@ -109,10 +112,12 @@ export function AccountCard() {
         {user?.email ?? 'Signed in'}
       </Text>
 
-      {!plus && me.data && (
+      {!plus && me.data && me.data.freeTitlesLimit !== null && (
         <View style={{ gap: 8 }}>
           <View style={s.meter}>
-            <View style={[s.meterFill, { width: `${(me.data.freeTitlesUsed / me.data.freeTitlesLimit) * 100}%` }]} />
+            <View
+              style={[s.meterFill, { width: `${(me.data.freeTitlesUsed / (me.data.freeTitlesLimit || 1)) * 100}%` }]}
+            />
           </View>
           <Text style={s.small}>
             {me.data.freeTitlesUsed} of {me.data.freeTitlesLimit} free titles used · resets{' '}

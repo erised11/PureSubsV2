@@ -18,7 +18,7 @@ import { getLastEmail, useAuthStore } from '../store/authStore';
 import { createStyles, fonts, radius, useColors } from '../theme';
 
 const REASONS: Record<string, string> = {
-  download: 'Sign in to download subtitles. Your first 2 titles each month are free.',
+  download: 'Sign in to download subtitles. It’s free.',
   purchase: 'Sign in first so PureSubs Plus is tied to your account and works on all your devices.',
 };
 

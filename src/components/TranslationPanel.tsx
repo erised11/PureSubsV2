@@ -163,8 +163,7 @@ export function TranslationPanel({
       ) : (
         <View style={{ gap: 10 }}>
           <Text style={s.body}>
-            Show a second line in your own language under the subtitles, synced the same way. Adding a translation
-            doesn’t use another free title.
+            Show a second line in your own language under the subtitles, synced the same way.
           </Text>
           {nativeLanguage ? (
             <PrimaryButton

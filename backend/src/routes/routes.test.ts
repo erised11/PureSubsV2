@@ -85,47 +85,16 @@ describe('POST /subtitles/download', () => {
     expect(res.body).toEqual({ error: 'sign_in_required' });
   });
 
-  it('uses a free title and records it as counted', async () => {
-    givenUsage([]);
+  it('lets free users download without a monthly limit', async () => {
+    givenUsage(['movie:1', 'movie:2', 'movie:3', 'tv:4:s1e1']);
     const res = await request(app).post('/subtitles/download').set(auth).send(body);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ content: 'SRT', fileName: 'a.srt', plus: false, remaining: 1 });
-    const update = ddb.commandCalls(UpdateCommand)[0].args[0].input;
-    expect(update.Key!.sk).toMatch(/^\d{4}-\d{2}#movie:438631$/);
-    expect(update.UpdateExpression).toContain('counted = :true');
-    // Only counted downloads this month are read back for the quota.
-    const q = ddb.commandCalls(QueryCommand)[0].args[0].input;
-    expect(q.FilterExpression).toBe('counted = :t');
-  });
-
-  it('allows re-downloading a used title without counting again', async () => {
-    givenUsage(['movie:1', 'movie:438631']);
-    const res = await request(app).post('/subtitles/download').set(auth).send(body);
-    expect(res.status).toBe(200);
-    expect(res.body.remaining).toBe(0);
-    expect(ddb.commandCalls(UpdateCommand)[0].args[0].input.UpdateExpression).toContain('if_not_exists(counted');
-  });
-
-  it('lets a translation in another language of an already-counted title through at the limit', async () => {
-    // Both free titles are used, one of them this film; its Spanish translation must still download.
-    givenUsage(['movie:1', 'movie:438631']);
-    const res = await request(app)
-      .post('/subtitles/download')
-      .set(auth)
-      .send({ ...body, fileId: 777, language: 'es' });
-    expect(res.status).toBe(200);
-    // The usage row is per title, not per language, so the same row is touched again.
+    expect(res.body).toEqual({ content: 'SRT', fileName: 'a.srt', plus: false, remaining: null });
+    expect(download).toHaveBeenCalled();
+    // Still recorded (per title), just not counted toward a limit.
     const update = ddb.commandCalls(UpdateCommand)[0].args[0].input;
     expect(update.Key!.sk).toMatch(/^\d{4}-\d{2}#movie:438631$/);
     expect(update.UpdateExpression).toContain('if_not_exists(counted');
-  });
-
-  it('returns 402 when the free titles are used up', async () => {
-    givenUsage(['movie:1', 'movie:2']);
-    const res = await request(app).post('/subtitles/download').set(auth).send(body);
-    expect(res.status).toBe(402);
-    expect(res.body).toMatchObject({ error: 'quota_exceeded', limit: 2 });
-    expect(download).not.toHaveBeenCalled();
   });
 
   it('never limits Plus', async () => {
@@ -136,27 +105,9 @@ describe('POST /subtitles/download', () => {
 
   it('treats an expired Plus as free', async () => {
     givenUsage(['movie:1', 'movie:2'], '2000-01-01T00:00:00.000Z');
-    expect((await request(app).post('/subtitles/download').set(auth).send(body)).status).toBe(402);
-  });
-
-  it('checks RevenueCat before refusing, for purchases the webhook has not delivered yet', async () => {
-    process.env.REVENUECAT_SECRET_KEY = 'sk_test';
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({ subscriber: { entitlements: { plus: { expires_date: '2999-01-01T00:00:00Z' } } } }),
-      })),
-    );
-    givenUsage(['movie:1', 'movie:2']);
     const res = await request(app).post('/subtitles/download').set(auth).send(body);
-    delete process.env.REVENUECAT_SECRET_KEY;
     expect(res.status).toBe(200);
-    expect(res.body.plus).toBe(true);
-    // Stored the Plus state it found.
-    expect(
-      ddb.commandCalls(UpdateCommand).some((c) => c.args[0].input.Key!.userId === USER && !c.args[0].input.Key!.sk),
-    ).toBe(true);
+    expect(res.body.plus).toBe(false);
   });
 
   it('validates the body', async () => {
@@ -172,7 +123,7 @@ describe('GET /me', () => {
   it('reports plan and usage', async () => {
     givenUsage(['movie:1']);
     const res = await request(app).get('/me').set(auth);
-    expect(res.body).toMatchObject({ userId: USER, plus: false, freeTitlesLimit: 2, freeTitlesUsed: 1 });
+    expect(res.body).toMatchObject({ userId: USER, plus: false, freeTitlesLimit: null, freeTitlesUsed: 1 });
   });
 });
 

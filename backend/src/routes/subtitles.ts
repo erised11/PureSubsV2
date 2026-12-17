@@ -95,6 +95,7 @@ subtitlesRouter.post(
       let plus = profileIsPlus(profile, now);
       let decision = decideDownload(plus, used, key);
 
+      // Only reachable while shared/plan.ts sets a free limit (there is none right now).
       if (!decision.allowed) {
         // Maybe they just bought Plus and the webhook hasn't landed yet.
         const live = await fetchPlusState(userId, now);
@@ -139,7 +140,13 @@ subtitlesRouter.post(
         now,
       );
 
-      res.json({ content: file.content, fileName: file.fileName, plus, remaining: plus ? null : decision.remaining });
+      res.json({
+        content: file.content,
+        fileName: file.fileName,
+        plus,
+        // null = no limit applies (Plus, or no free limit at the moment).
+        remaining: Number.isFinite(decision.remaining) ? decision.remaining : null,
+      });
     } catch (e) {
       next(e);
     }

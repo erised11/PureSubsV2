@@ -19,7 +19,10 @@ const HEADLINES: Record<string, string> = {
 };
 
 const BENEFITS: { icon: 'infinite' | 'mic' | 'heart'; text: string }[] = [
-  { icon: 'infinite', text: 'Unlimited subtitle downloads, any movie or episode' },
+  // Downloads are only a Plus benefit while free accounts have a monthly limit.
+  ...(FREE_TITLES_PER_MONTH === null
+    ? []
+    : [{ icon: 'infinite' as const, text: 'Unlimited subtitle downloads, any movie or episode' }]),
   { icon: 'mic', text: 'Auto-sync on everything, including files you import' },
   { icon: 'heart', text: 'Support an independent app with no ads' },
 ];
@@ -112,7 +115,11 @@ export default function PaywallScreen() {
           <Text style={s.h1} accessibilityRole="header">
             {HEADLINES[reason ?? ''] ?? 'Subtitles for everything you watch'}
           </Text>
-          <Text style={s.body}>Free accounts get {FREE_TITLES_PER_MONTH} titles a month. Plus removes the limit.</Text>
+          {FREE_TITLES_PER_MONTH !== null && (
+            <Text style={s.body}>
+              Free accounts get {FREE_TITLES_PER_MONTH} titles a month. Plus removes the limit.
+            </Text>
+          )}
         </View>
 
         <View style={{ gap: 14 }}>

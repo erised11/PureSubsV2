@@ -8,7 +8,7 @@ import { deleteRevenueCatCustomer } from '../services/revenuecatApi';
 
 export const meRouter = Router();
 
-// GET /me -> plan and this month's free usage.
+// GET /me -> plan and this month's free usage. freeTitlesLimit is null when free downloads are unlimited.
 meRouter.get('/me', requireAuth, async (req, res, next) => {
   try {
     const now = new Date();
@@ -19,7 +19,7 @@ meRouter.get('/me', requireAuth, async (req, res, next) => {
       plus: profileIsPlus(profile, now),
       plusExpiresAt: profile?.plus?.expiresAt ?? null,
       freeTitlesLimit: FREE_TITLES_PER_MONTH,
-      freeTitlesUsed: Math.min(used.length, FREE_TITLES_PER_MONTH),
+      freeTitlesUsed: FREE_TITLES_PER_MONTH === null ? used.length : Math.min(used.length, FREE_TITLES_PER_MONTH),
       resetsAt: nextMonthStartUtc(now).toISOString(),
     });
   } catch (e) {

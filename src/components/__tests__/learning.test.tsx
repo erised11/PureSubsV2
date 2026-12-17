@@ -206,7 +206,6 @@ describe('TranslationPanel', () => {
       />,
     );
     expect(screen.getByText('Add English')).toBeTruthy();
-    expect(screen.getByText(/doesn’t use another free title/)).toBeTruthy();
   });
 });
 
