@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+ses_identity_arn   = "arn:aws:ses:us-east-1:<account-id>:identity/puresubs.app"
+from_email_address = "PureSubs <noreply@puresubs.app>"
+
+# Google Cloud console -> APIs & Services -> Credentials -> OAuth client (Web application).
+# Authorized redirect URI: https://<cognito_domain>/oauth2/idpresponse
+google_client_id     = ""
+google_client_secret = ""
+
+# Apple Developer -> Identifiers -> Services ID, plus a Sign in with Apple key (.p8).
+# Return URL: https://<cognito_domain>/oauth2/idpresponse
+apple_services_id = ""
+apple_team_id     = ""
+apple_key_id      = ""
+apple_private_key = ""
