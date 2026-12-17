@@ -1,14 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Text, View } from 'react-native';
 import { FREE_TITLES_PER_MONTH } from '../../shared/plan';
 import { deleteAccount, getMe, hasBackend } from '../api/backend';
 import { cognitoConfig } from '../auth/cognito';
 import { usePlusStore } from '../billing/plusStore';
 import { isPurchasesConfigured, restore } from '../billing/purchases';
 import { useAuthStore } from '../store/authStore';
-import { colors, fonts, radius } from '../theme';
+import { createStyles, fonts, radius, useColors } from '../theme';
 import { GhostButton, PrimaryButton } from './ui';
 
 const MANAGE_SUBSCRIPTIONS = 'https://apps.apple.com/account/subscriptions';
@@ -19,6 +19,8 @@ function formatDate(iso: string) {
 
 /** Settings card: sign in, plan and usage, manage/restore, sign out, delete account. */
 export function AccountCard() {
+  const s = useS();
+  const colors = useColors();
   const { status, user, signOut } = useAuthStore();
   const storePlus = usePlusStore((s) => s.plus);
   const setInfo = usePlusStore((s) => s.setInfo);
@@ -145,7 +147,7 @@ export function AccountCard() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: 18, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: colors.text, fontFamily: fonts.display, fontSize: 18 },
@@ -157,4 +159,4 @@ const s = StyleSheet.create({
   meter: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceRaised, overflow: 'hidden' },
   meterFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
   delete: { color: colors.danger, fontFamily: fonts.bodyMedium, fontSize: 14, textAlign: 'center', paddingVertical: 6 },
-});
+}));

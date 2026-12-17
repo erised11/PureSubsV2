@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, Switch, Text, View } from 'react-native';
 import { lastStartedIndex } from '../subtitles/cueIndex';
 import type { Cue } from '../subtitles/types';
 import type { SyncPhase } from '../sync/useAutoSync';
-import { colors, fonts, radius } from '../theme';
+import { createStyles, fonts, radius, useColors } from '../theme';
+import { withAlpha } from '../utils/color';
 import { GhostButton, PrimaryButton } from './ui';
 
 function formatJump(ms: number): string {
@@ -15,6 +16,8 @@ function formatJump(ms: number): string {
 }
 
 function Pulse() {
+  const s = useS();
+  const colors = useColors();
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(
@@ -48,14 +51,21 @@ export function SyncSheet({
   onUndo,
   onRetry,
   onTapSync,
+  keepInSync = false,
+  onKeepInSync,
 }: {
   phase: SyncPhase;
+  /** "Keep in sync": listen again every so often and correct drift. */
+  keepInSync?: boolean;
+  onKeepInSync?: (on: boolean) => void;
   onCancel: () => void;
   onDone: () => void;
   onUndo: () => void;
   onRetry: () => void;
   onTapSync: () => void;
 }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <View style={s.sheet} testID="sync-sheet">
       {(phase.kind === 'listening' || phase.kind === 'preparing' || phase.kind === 'matching') && (
@@ -79,7 +89,7 @@ export function SyncSheet({
 
       {phase.kind === 'success' && (
         <>
-          <View style={[s.badge, { backgroundColor: '#1C2A1A' }]}>
+          <View style={[s.badge, { backgroundColor: withAlpha(colors.success, 0.16) }]}>
             <Ionicons name="checkmark" size={36} color={colors.success} />
           </View>
           <Text style={s.title}>Synced · jumped {formatJump(phase.jumpMs)}</Text>
@@ -87,6 +97,20 @@ export function SyncSheet({
             Matched {phase.result.cueIndices.length} line{phase.result.cueIndices.length === 1 ? '' : 's'} · confidence{' '}
             {Math.round(phase.result.confidence * 100)}%
           </Text>
+          {onKeepInSync && (
+            <View style={s.keepRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.keepTitle}>Keep in sync</Text>
+                <Text style={s.keepBody}>Listens for a few seconds every 1½ minutes and fixes any drift.</Text>
+              </View>
+              <Switch
+                accessibilityLabel="Keep in sync"
+                value={keepInSync}
+                onValueChange={onKeepInSync}
+                trackColor={{ true: colors.accent, false: colors.borderStrong }}
+              />
+            </View>
+          )}
           <View style={s.row}>
             <GhostButton label="Undo" onPress={onUndo} style={{ flex: 1 }} />
             <PrimaryButton label="Done" onPress={onDone} style={{ flex: 1, height: 48 }} />
@@ -103,11 +127,11 @@ export function SyncSheet({
               color={colors.accent}
             />
           </View>
-          <Text style={s.title}>{phase.kind === 'failed' ? "Couldn't sync" : 'Auto-sync needs the dev build'}</Text>
+          <Text style={s.title}>{phase.kind === 'failed' ? "Couldn't sync" : 'Auto-sync needs the full app'}</Text>
           <Text style={s.body}>
             {phase.kind === 'failed'
               ? phase.reason
-              : 'Listening to audio uses on-device Whisper, which Expo Go can’t load. Use tap-to-sync for now.'}
+              : 'Listening to audio uses on-device speech recognition, which Expo Go can’t load. Install the TestFlight build, or use tap-to-sync.'}
           </Text>
           <View style={s.row}>
             {phase.kind === 'failed' ? (
@@ -142,6 +166,8 @@ export function TapSyncSheet({
   onSynced: (cueStartMs: number) => void;
   onClose: () => void;
 }) {
+  const s = useS();
+  const colors = useColors();
   const [idx, setIdx] = useState(() => {
     let i = Math.max(0, lastStartedIndex(cues, mediaTime) + 1);
     while (i < cues.length - 1 && !isRecognisable(cues[i])) i++;
@@ -181,13 +207,13 @@ export function TapSyncSheet({
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   sheet: {
     marginHorizontal: 10,
     marginBottom: 24,
     padding: 22,
     borderRadius: 28,
-    backgroundColor: '#121217',
+    backgroundColor: colors.sheet,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
@@ -196,6 +222,17 @@ const s = StyleSheet.create({
   title: { color: colors.text, fontFamily: fonts.display, fontSize: 21, textAlign: 'center' },
   body: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 14, lineHeight: 21, textAlign: 'center' },
   row: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
+  keepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    alignSelf: 'stretch',
+    padding: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceRaised,
+  },
+  keepTitle: { color: colors.text, fontFamily: fonts.bodySemi, fontSize: 15 },
+  keepBody: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, lineHeight: 18 },
   badge: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
   pulseWrap: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center' },
   pulseRing: { position: 'absolute', width: 96, height: 96, borderRadius: 48, backgroundColor: colors.accent },
@@ -227,4 +264,4 @@ const s = StyleSheet.create({
   },
   tapLabel: { color: colors.accentInk, fontFamily: fonts.display, fontSize: 22 },
   link: { color: colors.textMuted, fontFamily: fonts.bodyMedium, fontSize: 14 },
-});
+}));

@@ -221,6 +221,27 @@ export function socialSignInAvailable(): boolean {
   return !!cognitoConfig()?.domain;
 }
 
+const providerChecks = new Map<SocialProvider, Promise<boolean>>();
+
+/**
+ * Whether Google/Apple is switched on for this app in Cognito. When it isn't, Cognito's hosted page
+ * shows "Login option is not available" instead of coming back to the app, so ask first: an
+ * unavailable provider redirects to /login with an `errorMessage`, a working one to Google/Apple.
+ * A network failure counts as available (the real attempt will explain).
+ */
+export function providerEnabled(provider: SocialProvider): Promise<boolean> {
+  if (!socialSignInAvailable()) return Promise.resolve(false);
+  let check = providerChecks.get(provider);
+  if (!check) {
+    const url = authorizeUrl({ provider, redirectUri: 'puresubs://auth', state: 'probe', codeChallenge: 'probe' });
+    check = fetch(url, { method: 'GET' })
+      .then((res) => !/errorMessage=|\/error\b/i.test(res.url))
+      .catch(() => true);
+    providerChecks.set(provider, check);
+  }
+  return check;
+}
+
 export function authorizeUrl(p: {
   provider: SocialProvider;
   redirectUri: string;

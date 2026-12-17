@@ -1,4 +1,4 @@
-import { DEMO_SRT } from '../demo';
+import { demoSrt } from '../demo';
 import { formatTimestamp, parseSubtitles, stripTags } from '../parse';
 
 describe('parseSubtitles (SRT)', () => {
@@ -95,10 +95,17 @@ describe('helpers', () => {
 
 describe('built-in demo', () => {
   it('parses into valid, ordered cues', () => {
-    const cues = parseSubtitles(DEMO_SRT);
+    const cues = parseSubtitles(demoSrt('es'));
     expect(cues).toHaveLength(13);
-    expect(cues[0]).toMatchObject({ start: 2000, end: 5000, text: 'Welcome to PureSubs.' });
+    expect(cues[0]).toMatchObject({ start: 2000, end: 5000, text: 'Bienvenido a PureSubs.' });
     expect(cues[4].italic).toBe(true);
     cues.forEach((c, i) => i > 0 && expect(c.start).toBeGreaterThanOrEqual(cues[i - 1].end));
+  });
+
+  it('has a translation with the same timing', () => {
+    const main = parseSubtitles(demoSrt('es'));
+    const tr = parseSubtitles(demoSrt('en'));
+    expect(tr.map((c) => [c.start, c.end, c.italic])).toEqual(main.map((c) => [c.start, c.end, c.italic]));
+    expect(tr[0].text).toBe('Welcome to PureSubs.');
   });
 });

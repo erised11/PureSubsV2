@@ -6,13 +6,16 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import {
   activePreset,
   allPresets,
+  BOX_SWATCHES,
   COLOR_SWATCHES,
+  SCREEN_SWATCHES,
   STYLE_LIMITS,
   useStyleStore,
   type StylePreset,
   type SubtitlePosition,
 } from '../store/styleStore';
-import { colors, fonts, radius } from '../theme';
+import { isLightColor } from '../utils/color';
+import { createStyles, fonts, radius, useColors } from '../theme';
 import { ColorPicker } from './ColorPicker';
 import { FontPicker } from './FontPicker';
 import { Sheet } from './Sheet';
@@ -22,6 +25,7 @@ import { Chip } from './ui';
 const WORDS_ALL = STYLE_LIMITS.maxWords.max + 1;
 
 export function StylePanel() {
+  const s = useS();
   const style = useStyleStore((s) => s.style);
   const update = useStyleStore((s) => s.update);
   const reset = useStyleStore((s) => s.reset);
@@ -109,8 +113,36 @@ export function StylePanel() {
         <Toggle label="B" bold on={style.bold} onPress={() => update({ bold: !style.bold })} a11y="Bold" />
         <Toggle label="I" italic on={style.italic} onPress={() => update({ italic: !style.italic })} a11y="Italic" />
         <Toggle label="Shadow" on={style.shadow} onPress={() => update({ shadow: !style.shadow })} />
-        <Toggle label="Box" on={style.background} onPress={() => update({ background: !style.background })} />
+        <Toggle
+          label="Highlight"
+          a11y="Highlight behind the text"
+          on={style.background}
+          onPress={() => update({ background: !style.background })}
+        />
       </View>
+
+      {style.background && (
+        <Row label="Highlight">
+          <Swatches
+            options={BOX_SWATCHES}
+            value={style.boxColor}
+            onChange={(boxColor) => update({ boxColor })}
+            a11ySuffix="highlight"
+          />
+        </Row>
+      )}
+
+      <Row label="Screen">
+        <Swatches
+          options={SCREEN_SWATCHES}
+          value={style.screenColor}
+          onChange={(screenColor) =>
+            // Keep the text readable: switching between a dark and a light screen flips white/ink text.
+            update({ screenColor, ...readableTextFor(style.color, style.screenColor, screenColor) })
+          }
+          a11ySuffix="screen"
+        />
+      </Row>
 
       <Row label="Position">
         <View style={s.segment}>
@@ -139,7 +171,50 @@ export function StylePanel() {
   );
 }
 
+/** When the screen flips between dark and light, swap the default white text for ink (and back). */
+export function readableTextFor(text: string, from: string, to: string): { color?: string; shadow?: boolean } {
+  const wasLight = isLightColor(from);
+  const nowLight = isLightColor(to);
+  if (wasLight === nowLight) return {};
+  if (nowLight && isLightColor(text)) return { color: '#16151A', shadow: false };
+  if (!nowLight && !isLightColor(text)) return { color: '#FFFFFF', shadow: true };
+  return {};
+}
+
+function Swatches({
+  options,
+  value,
+  onChange,
+  a11ySuffix,
+}: {
+  options: readonly { name: string; hex: string }[];
+  value: string;
+  onChange: (hex: string) => void;
+  a11ySuffix: string;
+}) {
+  const s = useS();
+  return (
+    <View style={s.swatches}>
+      {options.map((c) => {
+        const on = value.toLowerCase() === c.hex.toLowerCase();
+        return (
+          <Pressable
+            key={c.hex}
+            accessibilityRole="button"
+            accessibilityLabel={`${c.name} ${a11ySuffix}`}
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(c.hex)}
+            style={[s.swatch, s.swatchOutlined, { backgroundColor: c.hex }, on && s.swatchOn]}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
 function Presets() {
+  const s = useS();
+  const colors = useColors();
   const style = useStyleStore((s) => s.style);
   const userPresets = useStyleStore((s) => s.presets);
   const applyPreset = useStyleStore((s) => s.applyPreset);
@@ -220,6 +295,7 @@ function Presets() {
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
+  const s = useS();
   return (
     <View style={s.row}>
       <Text style={s.rowLabel}>{label}</Text>
@@ -243,6 +319,8 @@ function SliderRow({
   max: number;
   onChange: (v: number) => void;
 }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <Row label={label}>
       <View style={s.sliderRow}>
@@ -279,6 +357,8 @@ function Toggle({
   italic?: boolean;
   a11y?: string;
 }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="switch"
@@ -301,7 +381,7 @@ function Toggle({
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   panel: { gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowLabel: { width: 64, color: colors.textMuted, fontFamily: fonts.bodyMedium, fontSize: 13 },
@@ -312,6 +392,7 @@ const s = StyleSheet.create({
   swatches: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
   swatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: colors.surface },
   swatchOn: { borderColor: colors.accent },
+  swatchOutlined: { borderColor: colors.borderStrong },
   customSwatch: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   paletteIcon: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 2 },
   toggles: { flexDirection: 'row', gap: 6 },
@@ -368,4 +449,4 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   nameSaveText: { color: colors.accentInk, fontFamily: fonts.bodyBold, fontSize: 14 },
-});
+}));

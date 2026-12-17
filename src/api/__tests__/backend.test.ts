@@ -1,6 +1,6 @@
 // jest.mock calls are hoisted above these imports by babel-jest.
 import { useAuthStore } from '../../store/authStore';
-import { ApiError, downloadSubtitle, searchSubtitles } from '../backend';
+import { ApiError, downloadSubtitle, REQUEST_TIMEOUT_MS, searchSubtitles } from '../backend';
 
 jest.mock('../../billing/purchases', () => ({ identify: jest.fn(async () => null), forget: jest.fn(async () => {}) }));
 jest.mock('expo-secure-store', () => {
@@ -77,9 +77,64 @@ it('signs out when the refresh token is no longer valid', async () => {
   expect(useAuthStore.getState().status).toBe('signedOut');
 });
 
+it('gives up on a server that never answers', async () => {
+  jest.useFakeTimers();
+  try {
+    // A fetch that only ends when aborted, like a request to a stopped server on the local network.
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted')))),
+    );
+    const result = searchSubtitles({ type: 'movie', tmdbId: 1, languages: ['en'] });
+    const check = expect(result).rejects.toMatchObject({ code: 'network' });
+    jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+    await check;
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it('reports network failures', async () => {
   fetchMock.mockRejectedValue(new TypeError('Network request failed'));
   await expect(searchSubtitles({ type: 'movie', tmdbId: 1, languages: ['en'] })).rejects.toMatchObject({
     code: 'network',
   });
+});
+
+it('stays signed in when the token refresh fails because the phone is offline', async () => {
+  useAuthStore.setState({
+    status: 'signedIn',
+    tokens: { accessToken: 'old', idToken: 'id', refreshToken: 'r', expiresAt: Date.now() - 1 },
+  });
+  fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+  await expect(downloadSubtitle(body)).rejects.toMatchObject({ code: 'network' });
+  expect(useAuthStore.getState().status).toBe('signedIn');
+  expect(useAuthStore.getState().tokens?.refreshToken).toBe('r');
+});
+
+it('refreshes and retries once when the server turns the token down', async () => {
+  useAuthStore.setState({
+    status: 'signedIn',
+    tokens: { accessToken: 'stale', idToken: 'id', refreshToken: 'r', expiresAt: Date.now() + 3_600_000 },
+  });
+  fetchMock
+    .mockReturnValueOnce(reply(401, { error: 'sign_in_required' }))
+    .mockReturnValueOnce(reply(200, { AuthenticationResult: { AccessToken: 'new', IdToken: 'id2', ExpiresIn: 3600 } }))
+    .mockReturnValueOnce(reply(200, { content: 'x', fileName: 'f', plus: false, remaining: 1 }));
+  await expect(downloadSubtitle(body)).resolves.toMatchObject({ content: 'x' });
+  expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe('Bearer new');
+  expect(useAuthStore.getState().status).toBe('signedIn');
+});
+
+it('asks to sign in when the server still refuses after a refresh', async () => {
+  useAuthStore.setState({
+    status: 'signedIn',
+    tokens: { accessToken: 'stale', idToken: 'id', refreshToken: 'r', expiresAt: Date.now() + 3_600_000 },
+  });
+  fetchMock
+    .mockReturnValueOnce(reply(401, { error: 'sign_in_required' }))
+    .mockReturnValueOnce(reply(200, { AuthenticationResult: { AccessToken: 'new', IdToken: 'id2', ExpiresIn: 3600 } }))
+    .mockReturnValueOnce(reply(401, { error: 'sign_in_required' }));
+  await expect(downloadSubtitle(body)).rejects.toMatchObject({ code: 'sign_in_required' });
+  expect(fetchMock).toHaveBeenCalledTimes(3);
 });

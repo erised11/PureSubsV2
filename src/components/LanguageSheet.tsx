@@ -1,30 +1,51 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { searchLanguages } from '../subtitles/languages';
-import { colors, fonts, radius } from '../theme';
+import { withAlpha } from '../utils/color';
+import { createStyles, fonts, radius, useColors } from '../theme';
 import { Sheet } from './Sheet';
+
+const NONE = { code: '', name: '', native: '' };
 
 export function LanguageSheet({
   visible,
   value,
   onSelect,
   onClose,
+  title = 'Subtitle language',
+  noneLabel,
+  exclude,
+  original,
 }: {
   visible: boolean;
   value: string;
   onSelect: (code: string) => void;
   onClose: () => void;
+  title?: string;
+  /** When set, a first row with this label selects '' (e.g. "No translation"). */
+  noneLabel?: string;
+  /** A language that can't be picked here (e.g. the one being learned, when choosing a translation). */
+  exclude?: string;
+  /** The film's original audio language: marked and listed first. */
+  original?: string;
 }) {
+  const s = useS();
+  const colors = useColors();
   const [query, setQuery] = useState('');
-  const results = searchLanguages(query);
+  const found = searchLanguages(query).filter((l) => l.code !== exclude);
+  // The film's own language first: it's what you hear, so it's usually the one you want.
+  const matches = original
+    ? [...found.filter((l) => l.code === original), ...found.filter((l) => l.code !== original)]
+    : found;
+  const results = noneLabel && !query.trim() ? [{ ...NONE, name: noneLabel }, ...matches] : matches;
   const close = () => {
     setQuery('');
     onClose();
   };
 
   return (
-    <Sheet visible={visible} title="Subtitle language" onClose={close}>
+    <Sheet visible={visible} title={title} onClose={close}>
       <View style={s.searchBox}>
         <Ionicons name="search" size={18} color={colors.textMuted} />
         <TextInput
@@ -41,7 +62,7 @@ export function LanguageSheet({
       </View>
       <FlatList
         data={results}
-        keyExtractor={(l) => l.code}
+        keyExtractor={(l) => l.code || 'none'}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}
         ListEmptyComponent={<Text style={s.empty}>No languages match “{query}”.</Text>}
@@ -59,8 +80,14 @@ export function LanguageSheet({
             >
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{item.name}</Text>
-                {item.native !== item.name && <Text style={s.native}>{item.native}</Text>}
+                {!!item.native && item.native !== item.name && <Text style={s.native}>{item.native}</Text>}
               </View>
+              {!!original && item.code === original && (
+                <View style={s.originalTag}>
+                  <Ionicons name="volume-medium" size={12} color={colors.success} />
+                  <Text style={s.originalText}>Original audio</Text>
+                </View>
+              )}
               {selected && <Ionicons name="checkmark-circle" size={22} color={colors.accent} />}
             </Pressable>
           );
@@ -70,7 +97,7 @@ export function LanguageSheet({
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   searchBox: {
     marginHorizontal: 16,
     marginBottom: 12,
@@ -96,7 +123,18 @@ const s = StyleSheet.create({
     borderColor: 'transparent',
   },
   rowOn: { backgroundColor: colors.accentTint, borderColor: colors.accent },
+  originalTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    backgroundColor: withAlpha(colors.success, 0.14),
+    marginRight: 8,
+  },
+  originalText: { color: colors.success, fontFamily: fonts.bodySemi, fontSize: 11 },
   name: { color: colors.text, fontFamily: fonts.bodySemi, fontSize: 16 },
   native: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, marginTop: 2 },
   empty: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 14, textAlign: 'center', marginTop: 24 },
-});
+}));

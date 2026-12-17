@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
-import { colors, fonts, radius } from '../theme';
+import { createStyles, fonts, radius } from '../theme';
 import { hexToHsv, hsvToHex, normalizeHex, type HSV } from '../utils/color';
 
 const HUES = ['#FF0000', '#FFFF00', '#00FF00', '#00FFFF', '#0000FF', '#FF00FF', '#FF0000'] as const;
@@ -12,6 +12,7 @@ const THUMB = 28;
  * Uses plain touch responders so it works in Expo Go.
  */
 export function ColorPicker({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+  const s = useS();
   const [hsv, setHsv] = useState<HSV>(() => hexToHsv(value));
   const [hexText, setHexText] = useState(value.toUpperCase());
   const [box, setBox] = useState({ w: 1, h: 1 });
@@ -110,7 +111,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (hex
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   wrap: { gap: 18 },
   square: { height: 240, borderRadius: radius.lg, overflow: 'hidden' },
   thumb: {
@@ -150,4 +151,4 @@ const s = StyleSheet.create({
     fontSize: 16,
     letterSpacing: 1,
   },
-});
+}));

@@ -1,6 +1,14 @@
 import { inProgress, sortedItems, useLibraryStore } from '../libraryStore';
-import { usePrefsStore } from '../prefsStore';
-import { activePreset, BUILTIN_PRESETS, DEFAULT_STYLE, sanitizeStyle, useStyleStore } from '../styleStore';
+import { DEFAULT_PREFS, migratePrefs, usePrefsStore } from '../prefsStore';
+import {
+  activePreset,
+  BUILTIN_PRESETS,
+  DEFAULT_STYLE,
+  DEFAULT_TRANSLATION_STYLE,
+  sanitizeStyle,
+  translationLineStyle,
+  useStyleStore,
+} from '../styleStore';
 
 describe('styleStore', () => {
   beforeEach(() => useStyleStore.getState().reset());
@@ -55,14 +63,64 @@ describe('style presets', () => {
   });
 });
 
+describe('translation style', () => {
+  beforeEach(() => useStyleStore.setState({ translation: DEFAULT_TRANSLATION_STYLE }));
+
+  it('clamps and normalizes updates', () => {
+    const { updateTranslation } = useStyleStore.getState();
+    updateTranslation({ sizeScale: 2, color: '#abcdef', position: 'above' });
+    expect(useStyleStore.getState().translation).toEqual({ sizeScale: 0.9, color: '#ABCDEF', position: 'above' });
+    updateTranslation({ sizeScale: 0.1 });
+    expect(useStyleStore.getState().translation.sizeScale).toBe(0.5);
+  });
+
+  it('derives a smaller, calmer, unchunked line from the main style', () => {
+    const main = { ...DEFAULT_STYLE, size: 30, bold: true, maxWords: 5, maxLines: 1 };
+    expect(translationLineStyle(main, DEFAULT_TRANSLATION_STYLE)).toMatchObject({
+      font: main.font,
+      size: 21,
+      color: DEFAULT_TRANSLATION_STYLE.color,
+      bold: false,
+      maxWords: 0,
+      maxLines: 2,
+    });
+  });
+});
+
 describe('prefsStore', () => {
-  it('remembers language and recent picks', () => {
-    const { setLanguage } = usePrefsStore.getState();
-    setLanguage('es');
-    setLanguage('fr');
-    setLanguage('es');
-    expect(usePrefsStore.getState().language).toBe('es');
-    expect(usePrefsStore.getState().recentLanguages.slice(0, 2)).toEqual(['es', 'fr']);
+  beforeEach(() => usePrefsStore.setState(DEFAULT_PREFS));
+
+  it('remembers languages and recent picks', () => {
+    const { setLearningLanguage, setNativeLanguage } = usePrefsStore.getState();
+    setLearningLanguage('es');
+    setNativeLanguage('en');
+    setLearningLanguage('fr');
+    setLearningLanguage('es');
+    expect(usePrefsStore.getState()).toMatchObject({ learningLanguage: 'es', nativeLanguage: 'en' });
+    expect(usePrefsStore.getState().recentLanguages.slice(0, 3)).toEqual(['es', 'fr', 'en']);
+  });
+
+  it('never translates into the language being learned', () => {
+    const { setLearningLanguage, setNativeLanguage } = usePrefsStore.getState();
+    setLearningLanguage('es');
+    setNativeLanguage('es');
+    expect(usePrefsStore.getState().nativeLanguage).toBe('');
+    setNativeLanguage('en');
+    setLearningLanguage('en');
+    expect(usePrefsStore.getState()).toMatchObject({ learningLanguage: 'en', nativeLanguage: '' });
+  });
+
+  it('migrates the single language of version 0 to the learning language', () => {
+    expect(migratePrefs({ language: 'de', recentLanguages: ['de', 'fr'] }, 0)).toEqual({
+      ...DEFAULT_PREFS,
+      learningLanguage: 'de',
+      recentLanguages: ['de', 'fr'],
+    });
+    expect(migratePrefs(undefined, 0)).toEqual(DEFAULT_PREFS);
+    expect(migratePrefs({ learningLanguage: 'it', onboarded: true }, 1)).toMatchObject({
+      learningLanguage: 'it',
+      onboarded: true,
+    });
   });
 });
 
@@ -87,6 +145,46 @@ describe('libraryStore', () => {
       positionMs: 40_000,
       offsetMs: 1500,
     });
+  });
+
+  const track = {
+    language: 'en',
+    release: 'r-en',
+    fileUri: 'file:///b.srt',
+    scale: 1,
+    shiftMs: 2000,
+    confident: false,
+  };
+
+  it('loads items saved before translations existed', () => {
+    useLibraryStore.getState().add(base);
+    expect(useLibraryStore.getState().items['m-1'].secondary).toBeUndefined();
+  });
+
+  it('sets, nudges, hides and clears a translation track', () => {
+    const { add, setSecondary, nudgeSecondary, setHideSecondary } = useLibraryStore.getState();
+    add(base);
+    setSecondary('m-1', track);
+    nudgeSecondary('m-1', 400);
+    nudgeSecondary('m-1', 100);
+    setHideSecondary('m-1', true);
+    expect(useLibraryStore.getState().items['m-1']).toMatchObject({
+      secondary: { ...track, shiftMs: 2500, confident: true },
+      hideSecondary: true,
+    });
+    setSecondary('m-1', null);
+    expect(useLibraryStore.getState().items['m-1'].secondary).toBeUndefined();
+    // Unknown ids are ignored.
+    nudgeSecondary('nope', 1);
+    expect(useLibraryStore.getState().items.nope).toBeUndefined();
+  });
+
+  it('keeps the translation when the main track is re-downloaded', () => {
+    const { add, setSecondary } = useLibraryStore.getState();
+    add(base);
+    setSecondary('m-1', track);
+    add({ ...base, release: 'r2' });
+    expect(useLibraryStore.getState().items['m-1'].secondary).toEqual(track);
   });
 
   it('removes items', () => {

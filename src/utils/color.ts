@@ -48,3 +48,25 @@ export function hexToHsv(hex: string): HSV {
   }
   return { h: (h + 360) % 360, s: max ? d / max : 0, v: max };
 }
+
+/** WCAG relative luminance of a hex colour, 0 (black) to 1 (white). */
+export function luminance(hex: string): number {
+  const n = normalizeHex(hex) ?? '#000000';
+  const ch = (i: number) => {
+    const c = parseInt(n.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * ch(1) + 0.7152 * ch(3) + 0.0722 * ch(5);
+}
+
+/** Whether dark text reads better than light text on this colour. */
+export function isLightColor(hex: string): boolean {
+  return luminance(hex) > 0.4;
+}
+
+/** "#RRGGBB" + opacity 0–1 → "rgba(r,g,b,a)". */
+export function withAlpha(hex: string, alpha: number): string {
+  const n = normalizeHex(hex) ?? '#000000';
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(n.slice(i, i + 2), 16));
+  return `rgba(${r},${g},${b},${alpha})`;
+}

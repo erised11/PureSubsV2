@@ -17,6 +17,17 @@ import { forget, identify } from '../billing/purchases';
 
 // Tokens live in the iOS Keychain (SecureStore), one key each to stay under per-item size warnings.
 const KEYS = { access: 'auth.access', id: 'auth.id', refresh: 'auth.refresh', exp: 'auth.exp' } as const;
+/** Not a secret: pre-fills the sign-in screen so coming back is one tap plus the emailed code. */
+const LAST_EMAIL_KEY = 'auth.lastEmail';
+/**
+ * Readable after the first unlock since boot, so a launch while the phone is locked (or in the
+ * background) can still read the session instead of looking signed out.
+ */
+const KEYCHAIN = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
+
+export async function getLastEmail(): Promise<string | null> {
+  return SecureStore.getItemAsync(LAST_EMAIL_KEY, KEYCHAIN).catch(() => null);
+}
 
 export interface AuthUser {
   /** Cognito sub: our user id everywhere (backend, RevenueCat). */
@@ -31,8 +42,12 @@ interface AuthStore {
   load: () => Promise<void>;
   signInWithTokens: (t: Tokens) => Promise<void>;
   signInWithProvider: (p: SocialProvider) => Promise<boolean>;
-  /** A fresh access token, refreshed if it's about to expire; null when signed out. */
-  getAccessToken: () => Promise<string | null>;
+  /**
+   * A fresh access token, refreshed if it's about to expire (or always, with `forceRefresh`); null
+   * when signed out. Throws AuthError 'Network' when the refresh can't reach Cognito: the session is
+   * still good, so callers should report a connection problem, not ask the user to sign in.
+   */
+  getAccessToken: (opts?: { forceRefresh?: boolean }) => Promise<string | null>;
   signOut: (opts?: { revoke?: boolean }) => Promise<void>;
 }
 
@@ -43,11 +58,13 @@ function userFrom(t: Tokens): AuthUser {
 
 async function persist(t: Tokens) {
   await Promise.all([
-    SecureStore.setItemAsync(KEYS.access, t.accessToken),
-    SecureStore.setItemAsync(KEYS.id, t.idToken),
-    SecureStore.setItemAsync(KEYS.refresh, t.refreshToken),
-    SecureStore.setItemAsync(KEYS.exp, String(t.expiresAt)),
+    SecureStore.setItemAsync(KEYS.access, t.accessToken, KEYCHAIN),
+    SecureStore.setItemAsync(KEYS.id, t.idToken, KEYCHAIN),
+    SecureStore.setItemAsync(KEYS.refresh, t.refreshToken, KEYCHAIN),
+    SecureStore.setItemAsync(KEYS.exp, String(t.expiresAt), KEYCHAIN),
   ]);
+  const email = userFrom(t).email;
+  if (email) await SecureStore.setItemAsync(LAST_EMAIL_KEY, email, KEYCHAIN).catch(() => {});
 }
 
 async function clear() {
@@ -63,11 +80,11 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
 
   load: async () => {
     const [accessToken, idToken, refreshToken, exp] = await Promise.all([
-      SecureStore.getItemAsync(KEYS.access),
-      SecureStore.getItemAsync(KEYS.id),
-      SecureStore.getItemAsync(KEYS.refresh),
-      SecureStore.getItemAsync(KEYS.exp),
-    ]);
+      SecureStore.getItemAsync(KEYS.access, KEYCHAIN),
+      SecureStore.getItemAsync(KEYS.id, KEYCHAIN),
+      SecureStore.getItemAsync(KEYS.refresh, KEYCHAIN),
+      SecureStore.getItemAsync(KEYS.exp, KEYCHAIN),
+    ]).catch(() => [null, null, null, null] as const);
     if (!accessToken || !idToken || !refreshToken) {
       set({ status: 'signedOut', user: null, tokens: null });
       return;
@@ -76,6 +93,11 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
     const user = userFrom(tokens);
     set({ status: 'signedIn', user, tokens });
     identify(user.id).catch(() => {});
+    // Refresh now if the hour-long access token has lapsed, so the first download doesn't wait on it.
+    // (The refresh token lasts a year; only a revoked one signs the user out.)
+    get()
+      .getAccessToken()
+      .catch(() => {});
   },
 
   signInWithTokens: async (tokens) => {
@@ -102,10 +124,10 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
     return true;
   },
 
-  getAccessToken: async () => {
+  getAccessToken: async ({ forceRefresh = false } = {}) => {
     const { tokens } = get();
     if (!tokens) return null;
-    if (tokens.expiresAt - 60_000 > Date.now()) return tokens.accessToken;
+    if (!forceRefresh && tokens.expiresAt - 60_000 > Date.now()) return tokens.accessToken;
     refreshing ??= refreshTokens(tokens.refreshToken)
       .then(async (fresh) => {
         await persist(fresh);
@@ -114,8 +136,12 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
       })
       .catch(async (e) => {
         // Refresh token revoked or expired: the user has to sign in again.
-        if (e instanceof AuthError && e.code === 'NotAuthorizedException') await get().signOut({ revoke: false });
-        return null;
+        if (e instanceof AuthError && e.code === 'NotAuthorizedException') {
+          await get().signOut({ revoke: false });
+          return null;
+        }
+        // Offline or Cognito unreachable: stay signed in and try again next time.
+        throw new AuthError('Can’t reach PureSubs. Check your connection.', 'Network');
       })
       .finally(() => {
         refreshing = null;
@@ -126,7 +152,7 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
   signOut: async ({ revoke = true } = {}) => {
     const refresh = get().tokens?.refreshToken;
     set({ status: 'signedOut', user: null, tokens: null });
-    await clear();
+    await clear().catch(() => {});
     if (revoke && refresh) revokeRefreshToken(refresh).catch(() => {});
     await forget().catch(() => {});
   },

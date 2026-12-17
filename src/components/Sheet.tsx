@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from '../theme';
+import { Modal, Pressable, Text, View } from 'react-native';
+import { createStyles, fonts } from '../theme';
 
 /** iOS page-sheet modal with a title bar and a Done button. */
 export function Sheet({
@@ -14,6 +14,7 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const s = useS();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={s.root}>
@@ -32,8 +33,8 @@ export function Sheet({
   );
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#121217' },
+const useS = createStyles((colors) => ({
+  root: { flex: 1, backgroundColor: colors.sheet },
   grabber: {
     alignSelf: 'center',
     width: 40,
@@ -52,4 +53,4 @@ const s = StyleSheet.create({
   title: { color: colors.text, fontFamily: fonts.display, fontSize: 20 },
   done: { paddingHorizontal: 4, paddingVertical: 4 },
   doneText: { color: colors.accent, fontFamily: fonts.bodyBold, fontSize: 16 },
-});
+}));

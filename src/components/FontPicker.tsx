@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SectionList, Text, View } from 'react-native';
 import {
   FONT_CATEGORIES,
   getFont,
@@ -9,7 +9,7 @@ import {
   previewStyleFor,
   SUBTITLE_FONTS,
 } from '../subtitles/fonts';
-import { colors, fonts, radius } from '../theme';
+import { createStyles, fonts, radius, useColors } from '../theme';
 import { Sheet } from './Sheet';
 
 const SECTIONS = FONT_CATEGORIES.map((title) => ({
@@ -19,6 +19,8 @@ const SECTIONS = FONT_CATEGORIES.map((title) => ({
 
 /** A dropdown-style field that opens a sheet listing every font, each previewed in its own face. */
 export function FontPicker({ value, onChange }: { value: string; onChange: (key: string) => void }) {
+  const s = useS();
+  const colors = useColors();
   const [open, setOpen] = useState(false);
   const [, setPreviewsReady] = useState(false);
   const [loading, setLoading] = useState<string | null>(null);
@@ -94,7 +96,7 @@ export function FontPicker({ value, onChange }: { value: string; onChange: (key:
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   field: {
     height: 44,
     borderRadius: radius.sm,
@@ -131,4 +133,4 @@ const s = StyleSheet.create({
   rowOn: { borderColor: colors.accent, backgroundColor: colors.accentTint },
   rowLabel: { color: colors.textMuted, fontFamily: fonts.bodyMedium, fontSize: 12 },
   sample: { color: colors.text, fontSize: 20 },
-});
+}));

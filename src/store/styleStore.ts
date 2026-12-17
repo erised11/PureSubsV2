@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { DEFAULT_FONT, SUBTITLE_FONTS } from '../subtitles/fonts';
+import { isLightColor, normalizeHex } from '../utils/color';
 
 export type SubtitlePosition = 'top' | 'middle' | 'bottom';
 
@@ -18,8 +19,55 @@ export interface SubtitleStyle {
   bold: boolean;
   italic: boolean;
   shadow: boolean;
+  /** Draw a highlight box behind the text. */
   background: boolean;
+  /** #RRGGBB colour of that box. */
+  boxColor: string;
+  /** #RRGGBB background of the whole subtitle screen (light screens get dark controls). */
+  screenColor: string;
   position: SubtitlePosition;
+}
+
+/** How the translation (native-language) line looks relative to the main subtitle style. */
+export interface TranslationStyle {
+  /** Size relative to the main subtitle size. */
+  sizeScale: number;
+  /** #RRGGBB */
+  color: string;
+  /** Translation line below or above the main one. */
+  position: 'below' | 'above';
+}
+
+export const DEFAULT_TRANSLATION_STYLE: TranslationStyle = { sizeScale: 0.7, color: '#B8B3AA', position: 'below' };
+export const TRANSLATION_SCALE_LIMITS = { min: 0.5, max: 0.9 } as const;
+
+export function sanitizeTranslation(patch: Partial<TranslationStyle>): Partial<TranslationStyle> {
+  const out = { ...patch };
+  if (out.sizeScale !== undefined)
+    out.sizeScale =
+      Math.round(Math.min(TRANSLATION_SCALE_LIMITS.max, Math.max(TRANSLATION_SCALE_LIMITS.min, out.sizeScale)) * 20) /
+      20;
+  if (out.color !== undefined) out.color = out.color.toUpperCase();
+  if (out.position !== undefined && out.position !== 'above') out.position = 'below';
+  return out;
+}
+
+/**
+ * Style for the translation line: the main font, smaller, calmer color, never bold, and never
+ * split into word chunks (it's a reference, so it should stay still).
+ */
+export function translationLineStyle(main: SubtitleStyle, t: TranslationStyle): SubtitleStyle {
+  // The default grey is made for dark screens; on a light screen use a dark grey instead.
+  const color =
+    isLightColor(main.screenColor) && t.color.toUpperCase() === DEFAULT_TRANSLATION_STYLE.color ? '#55514A' : t.color;
+  return {
+    ...main,
+    size: Math.max(12, Math.round(main.size * t.sizeScale)),
+    color,
+    bold: false,
+    maxWords: 0,
+    maxLines: Math.max(2, main.maxLines),
+  };
 }
 
 export interface StylePreset {
@@ -39,6 +87,8 @@ export const DEFAULT_STYLE: SubtitleStyle = {
   italic: false,
   shadow: true,
   background: false,
+  boxColor: '#141418',
+  screenColor: '#000000',
   position: 'middle',
 };
 
@@ -68,7 +118,38 @@ export const BUILTIN_PRESETS: StylePreset[] = [
     builtIn: true,
     style: { ...DEFAULT_STYLE, font: 'merriweather', color: '#F7E7C1', bold: false, size: 27 },
   },
+  {
+    id: 'paper',
+    name: 'Paper',
+    builtIn: true,
+    style: { ...DEFAULT_STYLE, color: '#16151A', shadow: false, screenColor: '#F4F1EA' },
+  },
+  {
+    id: 'highlight',
+    name: 'Highlighter',
+    builtIn: true,
+    style: { ...DEFAULT_STYLE, color: '#000000', shadow: false, background: true, boxColor: '#FFD84D' },
+  },
 ];
+
+/** Screen backgrounds offered in the style editor. */
+export const SCREEN_SWATCHES = [
+  { name: 'Black', hex: '#000000' },
+  { name: 'Charcoal', hex: '#1C1C22' },
+  { name: 'Sepia', hex: '#F1E7D0' },
+  { name: 'Paper', hex: '#F4F1EA' },
+  { name: 'White', hex: '#FFFFFF' },
+] as const;
+
+/** Highlight colours for the box behind the text. */
+export const BOX_SWATCHES = [
+  { name: 'Dark', hex: '#141418' },
+  { name: 'Yellow', hex: '#FFD84D' },
+  { name: 'Green', hex: '#9FE3B4' },
+  { name: 'Blue', hex: '#9CCBFF' },
+  { name: 'Pink', hex: '#FFB3C7' },
+  { name: 'White', hex: '#FFFFFF' },
+] as const;
 
 export const STYLE_LIMITS = {
   size: { min: 16, max: 56 },
@@ -82,12 +163,15 @@ export const COLOR_SWATCHES = [
   { name: 'Amber', hex: '#F5A524' },
   { name: 'Mint', hex: '#9FE3B4' },
   { name: 'Sky', hex: '#9CCBFF' },
+  { name: 'Ink', hex: '#16151A' },
 ] as const;
 
 interface StyleStore {
   style: SubtitleStyle;
+  translation: TranslationStyle;
   presets: StylePreset[];
   update: (patch: Partial<SubtitleStyle>) => void;
+  updateTranslation: (patch: Partial<TranslationStyle>) => void;
   reset: () => void;
   applyPreset: (id: string) => void;
   /** Save the current style as a named preset; a same-named user preset is overwritten. */
@@ -106,6 +190,8 @@ export function sanitizeStyle(patch: Partial<SubtitleStyle>): Partial<SubtitleSt
     out.maxWords = clamp(out.maxWords, STYLE_LIMITS.maxWords.min, STYLE_LIMITS.maxWords.max);
   if (out.font !== undefined && !SUBTITLE_FONTS[out.font]) out.font = DEFAULT_FONT;
   if (out.color !== undefined) out.color = out.color.toUpperCase();
+  if (out.boxColor !== undefined) out.boxColor = normalizeHex(out.boxColor) ?? DEFAULT_STYLE.boxColor;
+  if (out.screenColor !== undefined) out.screenColor = normalizeHex(out.screenColor) ?? DEFAULT_STYLE.screenColor;
   return out;
 }
 
@@ -129,8 +215,10 @@ export const useStyleStore = create<StyleStore>()(
   persist(
     (set, get) => ({
       style: DEFAULT_STYLE,
+      translation: DEFAULT_TRANSLATION_STYLE,
       presets: [],
       update: (patch) => set((s) => ({ style: { ...s.style, ...sanitizeStyle(patch) } })),
+      updateTranslation: (patch) => set((s) => ({ translation: { ...s.translation, ...sanitizeTranslation(patch) } })),
       reset: () => set({ style: DEFAULT_STYLE }),
       applyPreset: (id) => {
         const p = allPresets(get().presets).find((x) => x.id === id);
@@ -155,6 +243,7 @@ export const useStyleStore = create<StyleStore>()(
         return {
           ...current,
           style: { ...DEFAULT_STYLE, ...sanitizeStyle(p.style ?? {}) },
+          translation: { ...DEFAULT_TRANSLATION_STYLE, ...sanitizeTranslation(p.translation ?? {}) },
           presets: (p.presets ?? []).map((x) => ({ ...x, style: { ...DEFAULT_STYLE, ...sanitizeStyle(x.style) } })),
         };
       },

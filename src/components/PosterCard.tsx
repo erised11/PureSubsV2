@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { imageUrl, type TitleSummary } from '../api/tmdb';
-import { colors, fonts, radius } from '../theme';
+import { createStyles, fonts, radius } from '../theme';
 
 export const POSTER_W = 116;
 export const POSTER_H = 174;
@@ -18,6 +18,7 @@ export function PosterArt({
   width: number;
   height: number;
 }) {
+  const styles = useStyles();
   const uri = imageUrl(path, width > 200 ? 'w780' : 'w342');
   return (
     <View style={[styles.art, { width, height }]}>
@@ -37,6 +38,7 @@ export function openTitle(item: Pick<TitleSummary, 'type' | 'id'>) {
 }
 
 export function PosterCard({ item }: { item: TitleSummary }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="link"
@@ -60,7 +62,7 @@ export function PosterCard({ item }: { item: TitleSummary }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   card: { width: POSTER_W, gap: 8 },
   art: {
     borderRadius: radius.md,
@@ -81,4 +83,4 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: colors.text, fontFamily: fonts.bodyBold, fontSize: 11 },
   title: { color: colors.textDim, fontFamily: fonts.bodyMedium, fontSize: 13 },
-});
+}));

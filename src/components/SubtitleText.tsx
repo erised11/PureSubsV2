@@ -3,17 +3,27 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fontStyleFor, useSubtitleFont } from '../subtitles/fonts';
 import { BOX_PADDING_X, BOX_PADDING_Y, charsPerLineFor, lineHeightFor } from '../subtitles/fit';
 import { chunkCue } from '../subtitles/layout';
+import { tokenizeLine } from '../subtitles/words';
 import type { SubtitleStyle } from '../store/styleStore';
+import { isLightColor, withAlpha } from '../utils/color';
 
 /** Renders subtitle lines with the user's style. Pure presentational. */
 export function SubtitleText({
   lines,
   style,
   forceItalic = false,
+  language,
+  onWordPress,
+  testID = 'subtitle-text',
 }: {
   lines: string[];
   style: SubtitleStyle;
   forceItalic?: boolean;
+  /** Helps split languages written without spaces. */
+  language?: string;
+  /** Makes each word tappable. */
+  onWordPress?: (word: string) => void;
+  testID?: string;
 }) {
   const fontReady = useSubtitleFont(style.font);
   if (lines.length === 0) return null;
@@ -26,7 +36,11 @@ export function SubtitleText({
     color: style.color,
   };
   return (
-    <View testID="subtitle-text" accessibilityLiveRegion="polite" style={[styles.wrap, style.background && styles.box]}>
+    <View
+      testID={testID}
+      accessibilityLiveRegion="polite"
+      style={[styles.wrap, style.background && [styles.box, { backgroundColor: boxBackground(style.boxColor) }]]}
+    >
       {lines.map((line, i) => (
         <Text
           key={i}
@@ -37,11 +51,31 @@ export function SubtitleText({
           minimumFontScale={0.75}
           style={[styles.line, textStyle, style.shadow && styles.shadow]}
         >
-          {line}
+          {onWordPress
+            ? tokenizeLine(line, language).map((tok, j) =>
+                tok.word ? (
+                  <Text
+                    key={j}
+                    accessibilityRole="button"
+                    accessibilityHint="Look up this word"
+                    onPress={() => onWordPress(tok.text)}
+                  >
+                    {tok.text}
+                  </Text>
+                ) : (
+                  tok.text
+                ),
+              )
+            : line}
         </Text>
       ))}
     </View>
   );
+}
+
+/** Dark boxes are slightly see-through (classic subtitle look); coloured highlights are solid. */
+export function boxBackground(hex: string): string {
+  return isLightColor(hex) ? hex : withAlpha(hex, 0.85);
 }
 
 export const PREVIEW_TEXT = 'The quick brown fox jumps over the lazy dog as the night train rolls past the station.';
@@ -89,7 +123,11 @@ export function StylePreview({
   const scale = Math.min(1, (PREVIEW_HEIGHT - PREVIEW_PAD_Y * 2) / needed);
 
   return (
-    <View style={styles.preview} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} testID="style-preview">
+    <View
+      style={[styles.preview, { backgroundColor: style.screenColor }]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      testID="style-preview"
+    >
       <View style={{ transform: [{ scale }] }} testID="style-preview-content">
         <SubtitleText lines={chunks[index]} style={style} />
       </View>
@@ -108,7 +146,6 @@ export function StylePreview({
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', alignSelf: 'center', maxWidth: '100%' },
   box: {
-    backgroundColor: 'rgba(20,20,24,0.85)',
     borderRadius: 10,
     paddingHorizontal: BOX_PADDING_X,
     paddingVertical: BOX_PADDING_Y,
@@ -116,7 +153,6 @@ const styles = StyleSheet.create({
   line: { textAlign: 'center' },
   shadow: { textShadowColor: 'rgba(0,0,0,0.95)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
   preview: {
-    backgroundColor: '#000000',
     borderRadius: 18,
     height: PREVIEW_HEIGHT,
     paddingHorizontal: PREVIEW_PAD_X,

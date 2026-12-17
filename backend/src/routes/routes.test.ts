@@ -106,6 +106,20 @@ describe('POST /subtitles/download', () => {
     expect(ddb.commandCalls(UpdateCommand)[0].args[0].input.UpdateExpression).toContain('if_not_exists(counted');
   });
 
+  it('lets a translation in another language of an already-counted title through at the limit', async () => {
+    // Both free titles are used, one of them this film; its Spanish translation must still download.
+    givenUsage(['movie:1', 'movie:438631']);
+    const res = await request(app)
+      .post('/subtitles/download')
+      .set(auth)
+      .send({ ...body, fileId: 777, language: 'es' });
+    expect(res.status).toBe(200);
+    // The usage row is per title, not per language, so the same row is touched again.
+    const update = ddb.commandCalls(UpdateCommand)[0].args[0].input;
+    expect(update.Key!.sk).toMatch(/^\d{4}-\d{2}#movie:438631$/);
+    expect(update.UpdateExpression).toContain('if_not_exists(counted');
+  });
+
   it('returns 402 when the free titles are used up', async () => {
     givenUsage(['movie:1', 'movie:2']);
     const res = await request(app).post('/subtitles/download').set(auth).send(body);

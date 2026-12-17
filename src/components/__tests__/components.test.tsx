@@ -60,7 +60,8 @@ describe('StylePanel', () => {
     await fireEvent.press(screen.getByText('3'));
     await fireEvent.press(screen.getByLabelText('Amber text'));
     await fireEvent.press(screen.getByLabelText('Italic'));
-    await fireEvent.press(screen.getByLabelText('Box'));
+    await fireEvent.press(screen.getByLabelText('Highlight behind the text'));
+    await fireEvent.press(screen.getByLabelText('Yellow highlight'));
     await fireEvent.press(screen.getByText('Bottom'));
     expect(useStyleStore.getState().style).toMatchObject({
       font: 'lato',
@@ -68,8 +69,17 @@ describe('StylePanel', () => {
       color: '#F5A524',
       italic: true,
       background: true,
+      boxColor: '#FFD84D',
       position: 'bottom',
     });
+  });
+
+  it('switching to a light screen turns white text dark so it stays readable', async () => {
+    await render(<StylePanel />);
+    await fireEvent.press(screen.getByLabelText('Paper screen'));
+    expect(useStyleStore.getState().style).toMatchObject({ screenColor: '#F4F1EA', color: '#16151A', shadow: false });
+    await fireEvent.press(screen.getByLabelText('Black screen'));
+    expect(useStyleStore.getState().style).toMatchObject({ screenColor: '#000000', color: '#FFFFFF', shadow: true });
   });
 
   it('saves the current style as a preset and re-applies it', async () => {
@@ -203,7 +213,7 @@ describe('SyncSheet', () => {
 
   it('explains when auto-sync is unavailable (Expo Go)', async () => {
     await render(<SyncSheet phase={{ kind: 'unavailable' }} {...handlers} />);
-    expect(screen.getByText('Auto-sync needs the dev build')).toBeTruthy();
+    expect(screen.getByText('Auto-sync needs the full app')).toBeTruthy();
   });
 });
 

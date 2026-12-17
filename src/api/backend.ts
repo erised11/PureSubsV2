@@ -1,5 +1,6 @@
 // Client for the PureSubs API (backend/). Subtitle search is public; downloads need an account.
 import type { SubtitleFile, SubtitleQuery } from '../../shared/opensubtitles';
+import { AuthError } from '../auth/cognito';
 import { useAuthStore } from '../store/authStore';
 
 export type { SubtitleFile };
@@ -54,22 +55,46 @@ function messageFor(code: ApiErrorCode): string {
   }
 }
 
-async function request<T>(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
+export const REQUEST_TIMEOUT_MS = 20_000;
+
+async function accessToken(forceRefresh: boolean): Promise<string> {
+  let token: string | null;
+  try {
+    token = await useAuthStore.getState().getAccessToken({ forceRefresh });
+  } catch (e) {
+    // Couldn't refresh because we're offline: that's a connection problem, not a signed-out user.
+    if (e instanceof AuthError && e.code === 'Network') throw new ApiError('network', 0);
+    throw e;
+  }
+  if (!token) throw new ApiError('sign_in_required', 401);
+  return token;
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit & { auth?: boolean } = {},
+  retried = false,
+): Promise<T> {
   const base = apiUrl();
   if (!base) throw new ApiError('network', 0);
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (init.body) headers['Content-Type'] = 'application/json';
-  if (init.auth) {
-    const token = await useAuthStore.getState().getAccessToken();
-    if (!token) throw new ApiError('sign_in_required', 401);
-    headers.Authorization = `Bearer ${token}`;
-  }
+  if (init.auth) headers.Authorization = `Bearer ${await accessToken(retried)}`;
+  // Without a timeout, a server that isn't answering (e.g. the dev API is stopped) leaves the
+  // screen loading for over a minute before the request fails.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(`${base}${path}`, { ...init, headers });
+    res = await fetch(`${base}${path}`, { ...init, headers, signal: controller.signal });
   } catch {
     throw new ApiError('network', 0);
+  } finally {
+    clearTimeout(timer);
   }
+  // The server turned the token down (expired early, phone clock off): refresh once and retry
+  // before asking the user to sign in again.
+  if (res.status === 401 && init.auth && !retried) return request<T>(path, init, true);
   if (res.status === 204) return undefined as T;
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {

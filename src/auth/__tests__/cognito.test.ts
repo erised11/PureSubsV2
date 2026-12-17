@@ -128,3 +128,16 @@ describe('tokens', () => {
     });
   });
 });
+
+describe('providerEnabled', () => {
+  it('reads Cognito’s redirect: an error page means the provider is off', async () => {
+    const { providerEnabled } = jest.requireActual<typeof import('../cognito')>('../cognito');
+    global.fetch = jest.fn(async (url: string) => ({
+      url: url.includes('identity_provider=Google')
+        ? 'https://x.amazoncognito.com/login?errorMessage=Login+option+is+not+available'
+        : 'https://appleid.apple.com/auth/authorize?client_id=svc',
+    })) as unknown as typeof fetch;
+    await expect(providerEnabled('Google')).resolves.toBe(false);
+    await expect(providerEnabled('SignInWithApple')).resolves.toBe(true);
+  });
+});

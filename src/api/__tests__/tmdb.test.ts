@@ -1,4 +1,4 @@
-import { imageUrl, mapSummary, searchTitles, titleDetails, trending } from '../tmdb';
+import { imageUrl, mapSummary, popularInLanguage, searchTitles, titleDetails, tmdbLanguage, trending } from '../tmdb';
 
 const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as Response);
 
@@ -53,6 +53,7 @@ describe('tmdb client', () => {
         episode_run_time: [42],
         genres: [{ name: 'Drama' }],
         external_ids: { imdb_id: 'tt123' },
+        original_language: 'ko',
         seasons: [
           { season_number: 0, name: 'Specials', episode_count: 2 },
           { season_number: 1, name: 'Season 1', episode_count: 8 },
@@ -60,8 +61,20 @@ describe('tmdb client', () => {
       }),
     );
     const d = await titleDetails('tv', 9);
-    expect(d).toMatchObject({ runtimeMin: 42, genres: ['Drama'], imdbId: 'tt123' });
+    expect(d).toMatchObject({ runtimeMin: 42, genres: ['Drama'], imdbId: 'tt123', originalLanguage: 'ko' });
     expect(d.seasons).toEqual([{ number: 1, name: 'Season 1', episodeCount: 8 }]);
+  });
+
+  it('finds popular titles originally in a language', async () => {
+    fetchMock.mockReturnValue(ok({ results: [{ id: 5, title: 'Roma', release_date: '2018-08-30' }] }));
+    const res = await popularInLanguage('movie', 'pt-BR');
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe('/3/discover/movie');
+    expect(url.searchParams.get('with_original_language')).toBe('pt');
+    expect(url.searchParams.get('sort_by')).toBe('popularity.desc');
+    expect(res).toEqual([expect.objectContaining({ id: 5, type: 'movie', title: 'Roma' })]);
+    expect(tmdbLanguage('zh-cn')).toBe('zh');
+    expect(tmdbLanguage('es')).toBe('es');
   });
 
   it('throws a helpful error on HTTP failure', async () => {

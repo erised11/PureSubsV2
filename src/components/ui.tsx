@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, fonts, radius } from '../theme';
+import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createStyles, fonts, radius, useColors } from '../theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -20,6 +20,8 @@ export function PrimaryButton({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -51,6 +53,8 @@ export function GhostButton({
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -69,7 +73,7 @@ export function IconButton({
   onPress,
   size = 44,
   style,
-  color = colors.text,
+  color,
 }: {
   icon: IconName;
   label: string;
@@ -78,6 +82,8 @@ export function IconButton({
   style?: StyleProp<ViewStyle>;
   color?: string;
 }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -91,7 +97,7 @@ export function IconButton({
         style,
       ]}
     >
-      <Ionicons name={icon} size={Math.round(size * 0.45)} color={color} />
+      <Ionicons name={icon} size={Math.round(size * 0.45)} color={color ?? colors.text} />
     </Pressable>
   );
 }
@@ -102,26 +108,34 @@ export function Chip({
   onPress,
   style,
   textStyle,
+  badge,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
   textStyle?: object;
+  /** Small tag after the label, e.g. "Original". */
+  badge?: string;
 }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={badge ? `${label}, ${badge}` : undefined}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[s.chip, selected && s.chipOn, style]}
+      style={[s.chip, selected && s.chipOn, badge ? s.chipWithBadge : null, style]}
     >
       <Text style={[s.chipLabel, selected && { color: colors.text }, textStyle]}>{label}</Text>
+      {badge ? <Text style={s.chipBadge}>{badge}</Text> : null}
     </Pressable>
   );
 }
 
 export function SectionHeader({ title, action }: { title: string; action?: ReactNode }) {
+  const s = useS();
   return (
     <View style={s.sectionHeader}>
       <Text style={s.sectionTitle} accessibilityRole="header">
@@ -133,6 +147,7 @@ export function SectionHeader({ title, action }: { title: string; action?: React
 }
 
 export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
+  const colors = useColors();
   return <View style={[{ backgroundColor: colors.surfaceRaised, borderRadius: radius.md }, style]} />;
 }
 
@@ -147,6 +162,8 @@ export function EmptyState({
   body?: string;
   children?: ReactNode;
 }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <View style={s.empty}>
       <View style={s.emptyIcon}>
@@ -159,7 +176,7 @@ export function EmptyState({
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   center: { alignItems: 'center', justifyContent: 'center' },
   primary: {
     height: 54,
@@ -195,6 +212,14 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   chipOn: { backgroundColor: colors.accentTint, borderColor: colors.accent },
+  chipWithBadge: { flexDirection: 'row', gap: 6 },
+  chipBadge: {
+    color: colors.success,
+    fontFamily: fonts.bodyBold,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
   chipLabel: { color: colors.textDim, fontFamily: fonts.bodySemi, fontSize: 14 },
   sectionHeader: {
     flexDirection: 'row',
@@ -215,4 +240,4 @@ const s = StyleSheet.create({
   },
   emptyTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 20, textAlign: 'center' },
   emptyBody: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 14, lineHeight: 21, textAlign: 'center' },
-});
+}));

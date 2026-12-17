@@ -1,6 +1,10 @@
 # PureSubs
 
-Your phone as your own personal subtitles. Find a movie or show, download its subtitles, and read them on your phone in sync with whatever is playing on the TV or in the theater.
+Learn a language with anything you watch. PureSubs shows two subtitle lines on your phone, the language you're learning on top and your own language underneath, in sync with whatever is playing on the TV or in the cinema.
+
+- **Dual subtitles**: one library item holds both tracks. They come from different uploads, so the translation gets its own time mapping (`src/subtitles/trackAlign.ts`), worked out automatically from the timing patterns and adjustable in the viewer (文A button).
+- **Learning tools**: hide the translation and tap to peek, Recent lines (the last 30, since you can't rewind the TV from your phone), save lines or words to **Library → Phrases**, export them as CSV for Anki.
+- **Word translation** (tap a word) and **auto-sync** run on-device and need the development build; Expo Go shows everything else.
 
 ## Run it on your iPhone
 
@@ -10,7 +14,7 @@ Your phone as your own personal subtitles. Find a movie or show, download its su
 3. `npm install`, then `npx expo start`
 4. Scan the QR code with the iPhone Camera app. Your phone and Mac must be on the same Wi-Fi network; if they aren't, use `npx expo start --tunnel`.
 
-No API set up yet? Open **Library → Try the demo** to try the viewer, or import any `.srt`/`.vtt` file from the Files app.
+No API set up yet? Open **Library → Try the demo** (Spanish with English) to try the viewer, or import any `.srt`/`.vtt` file from the Files app.
 
 ### Auto-sync (development build)
 

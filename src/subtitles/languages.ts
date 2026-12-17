@@ -73,6 +73,36 @@ export function languageName(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.name ?? code.toUpperCase();
 }
 
+/** Name for a plain ISO 639-1 code from TMDB ("pt" → "Portuguese"), ignoring regional variants. */
+export function isoLanguageName(iso: string): string {
+  const exact = LANGUAGES.find((l) => l.code === iso);
+  if (exact) return exact.name;
+  const regional = LANGUAGES.find((l) => l.code.startsWith(`${iso}-`));
+  return regional ? regional.name.replace(/\s*\(.*\)$/, '') : iso.toUpperCase();
+}
+
+/**
+ * Best subtitle language for a device locale ("en-US" → "en", "pt-BR" → "pt-br", "zh-Hant-TW" → "zh-tw").
+ * Returns '' when the language isn't one we know.
+ */
+export function languageForLocale(locale: string): string {
+  const [lang, ...rest] = locale.toLowerCase().replace(/_/g, '-').split('-');
+  if (!lang) return '';
+  if (lang === 'zh') return rest.includes('hant') || rest.includes('tw') || rest.includes('hk') ? 'zh-tw' : 'zh-cn';
+  if (lang === 'pt') return rest.includes('pt') ? 'pt-pt' : 'pt-br';
+  if (lang === 'nb' || lang === 'nn') return 'no';
+  return LANGUAGES.some((l) => l.code === lang) ? lang : '';
+}
+
+/** The device's own language, from the JS runtime's locale. */
+export function deviceLanguage(): string {
+  try {
+    return languageForLocale(Intl.DateTimeFormat().resolvedOptions().locale);
+  } catch {
+    return '';
+  }
+}
+
 /** Case- and accent-insensitive search on English name, native name and code. */
 export function searchLanguages(query: string): Language[] {
   const fold = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

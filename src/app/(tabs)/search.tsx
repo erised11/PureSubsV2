@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { searchTitles, type TitleSummary } from '../../api/tmdb';
 import { openTitle, PosterArt } from '../../components/PosterCard';
 import { Chip, EmptyState, Skeleton } from '../../components/ui';
+import { AccountButton } from '../../components/HeaderButtons';
 import { importAndOpen } from '../../components/importAndOpen';
-import { colors, fonts, radius } from '../../theme';
+import { createStyles, fonts, radius, useColors } from '../../theme';
 
 type Filter = 'all' | 'movie' | 'tv';
 
@@ -21,6 +22,8 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export default function SearchScreen() {
+  const s = useS();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -35,9 +38,12 @@ export default function SearchScreen() {
   return (
     <View style={[s.screen, { paddingTop: insets.top + 12 }]}>
       <View style={s.top}>
-        <Text style={s.h1} accessibilityRole="header">
-          Search
-        </Text>
+        <View style={s.titleRow}>
+          <Text style={s.h1} accessibilityRole="header">
+            Search
+          </Text>
+          <AccountButton />
+        </View>
         <View style={s.inputBox}>
           <Ionicons name="search" size={20} color={colors.textMuted} />
           <TextInput
@@ -121,6 +127,8 @@ export default function SearchScreen() {
 const Gap = () => <View style={{ height: 12 }} />;
 
 function ResultRow({ item }: { item: TitleSummary }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="link"
@@ -155,7 +163,8 @@ function ResultRow({ item }: { item: TitleSummary }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { paddingHorizontal: 20, gap: 14, paddingBottom: 8 },
   h1: { color: colors.text, fontFamily: fonts.display, fontSize: 32, letterSpacing: -0.8 },
@@ -223,10 +232,10 @@ const s = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#34343E',
+    borderColor: colors.borderStrong,
     flexDirection: 'row',
     gap: 12,
     alignItems: 'center',
   },
   importText: { flex: 1, color: colors.textDim, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
-});
+}));

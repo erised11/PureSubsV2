@@ -1,4 +1,4 @@
-import { languageName, LANGUAGES, searchLanguages } from '../languages';
+import { isoLanguageName, languageForLocale, languageName, LANGUAGES, searchLanguages } from '../languages';
 
 describe('languages', () => {
   it('has unique codes', () => {
@@ -20,5 +20,26 @@ describe('languages', () => {
     expect(searchLanguages('  ')).toHaveLength(LANGUAGES.length);
     expect(languageName('xx')).toBe('XX');
     expect(languageName('ko')).toBe('Korean');
+  });
+
+  it('names plain TMDB codes without the region', () => {
+    expect(isoLanguageName('es')).toBe('Spanish');
+    expect(isoLanguageName('pt')).toBe('Portuguese');
+    expect(isoLanguageName('zh')).toBe('Chinese');
+    expect(isoLanguageName('xx')).toBe('XX');
+  });
+
+  it.each([
+    ['en-US', 'en'],
+    ['es_MX', 'es'],
+    ['pt-BR', 'pt-br'],
+    ['pt-PT', 'pt-pt'],
+    ['zh-Hans-CN', 'zh-cn'],
+    ['zh-Hant-TW', 'zh-tw'],
+    ['nb-NO', 'no'],
+    ['xx-YY', ''],
+    ['', ''],
+  ])('maps locale %s to %s', (locale, code) => {
+    expect(languageForLocale(locale)).toBe(code);
   });
 });

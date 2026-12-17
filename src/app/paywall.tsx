@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FREE_TITLES_PER_MONTH } from '../../shared/plan';
@@ -11,7 +11,7 @@ import { usePlusStore } from '../billing/plusStore';
 import { buy, currentOffering, hasPlus, isPurchasesConfigured, restore } from '../billing/purchases';
 import { EmptyState, GhostButton, IconButton, PrimaryButton, Skeleton } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
-import { colors, fonts, radius } from '../theme';
+import { createStyles, fonts, radius, useColors } from '../theme';
 
 const HEADLINES: Record<string, string> = {
   quota: `You’ve used your ${FREE_TITLES_PER_MONTH} free titles this month`,
@@ -45,6 +45,8 @@ function savings(pkgs: PurchasesPackage[]): number | null {
 }
 
 export default function PaywallScreen() {
+  const s = useS();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { reason } = useLocalSearchParams<{ reason?: string }>();
   const signedIn = useAuthStore((s) => s.status === 'signedIn');
@@ -200,7 +202,7 @@ export default function PaywallScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   content: { paddingHorizontal: 20, gap: 24 },
   kicker: { color: colors.accent, fontFamily: fonts.bodySemi, fontSize: 12, letterSpacing: 1.5 },
   h1: { color: colors.text, fontFamily: fonts.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.6 },
@@ -224,7 +226,7 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.border,
   },
-  planOn: { borderColor: colors.accent, backgroundColor: '#1E1910' },
+  planOn: { borderColor: colors.accent, backgroundColor: colors.accentTint },
   planName: { color: colors.text, fontFamily: fonts.bodySemi, fontSize: 16 },
   planMeta: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13 },
   price: { color: colors.text, fontFamily: fonts.display, fontSize: 18 },
@@ -233,4 +235,4 @@ const s = StyleSheet.create({
   fine: { color: colors.textFaint, fontFamily: fonts.body, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   footer: { gap: 14, alignItems: 'stretch' },
   link: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, textDecorationLine: 'underline' },
-});
+}));

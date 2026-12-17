@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   cognitoConfig,
+  providerEnabled,
   socialSignInAvailable,
   startEmailSignIn,
   verifyEmailCode,
@@ -13,8 +14,8 @@ import {
 } from '../auth/cognito';
 import { EmptyState, GhostButton, IconButton, PrimaryButton } from '../components/ui';
 import { legalUrls } from '../billing/legal';
-import { useAuthStore } from '../store/authStore';
-import { colors, fonts, radius } from '../theme';
+import { getLastEmail, useAuthStore } from '../store/authStore';
+import { createStyles, fonts, radius, useColors } from '../theme';
 
 const REASONS: Record<string, string> = {
   download: 'Sign in to download subtitles. Your first 2 titles each month are free.',
@@ -22,6 +23,8 @@ const REASONS: Record<string, string> = {
 };
 
 export default function SignInScreen() {
+  const s = useS();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { reason } = useLocalSearchParams<{ reason?: string }>();
   const signInWithTokens = useAuthStore((s) => s.signInWithTokens);
@@ -33,6 +36,16 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState<null | 'email' | 'code' | SocialProvider>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Social providers Cognito actually has switched on (null while checking). */
+  const [providers, setProviders] = useState<SocialProvider[] | null>(() => (socialSignInAvailable() ? null : []));
+
+  useEffect(() => {
+    // Coming back? Start with the email used last time.
+    getLastEmail().then((e) => e && setEmail((cur) => cur || e));
+    if (!socialSignInAvailable()) return;
+    const all: SocialProvider[] = ['SignInWithApple', 'Google'];
+    Promise.all(all.map(providerEnabled)).then((ok) => setProviders(all.filter((_, i) => ok[i])));
+  }, []);
 
   const done = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -55,10 +68,10 @@ export default function SignInScreen() {
       setNotice(null);
     });
 
-  const submitCode = () =>
+  const submitCode = (value = code) =>
     run('code', async () => {
       if (!step) return;
-      const result = await verifyEmailCode(step, code);
+      const result = await verifyEmailCode(step, value);
       if ('accessToken' in result) {
         await signInWithTokens(result);
         done();
@@ -107,24 +120,28 @@ export default function SignInScreen() {
           </Text>
         </View>
 
-        {!step && socialSignInAvailable() && (
+        {!step && !!providers?.length && (
           <View style={{ gap: 12 }}>
-            <SocialButton
-              label="Continue with Apple"
-              icon="logo-apple"
-              variant="apple"
-              loading={busy === 'SignInWithApple'}
-              disabled={!!busy}
-              onPress={() => social('SignInWithApple')}
-            />
-            <SocialButton
-              label="Continue with Google"
-              icon="logo-google"
-              variant="google"
-              loading={busy === 'Google'}
-              disabled={!!busy}
-              onPress={() => social('Google')}
-            />
+            {providers.includes('SignInWithApple') && (
+              <SocialButton
+                label="Continue with Apple"
+                icon="logo-apple"
+                variant="apple"
+                loading={busy === 'SignInWithApple'}
+                disabled={!!busy}
+                onPress={() => social('SignInWithApple')}
+              />
+            )}
+            {providers.includes('Google') && (
+              <SocialButton
+                label="Continue with Google"
+                icon="logo-google"
+                variant="google"
+                loading={busy === 'Google'}
+                disabled={!!busy}
+                onPress={() => social('Google')}
+              />
+            )}
             <View style={s.dividerRow}>
               <View style={s.divider} />
               <Text style={s.dividerText}>or</Text>
@@ -166,18 +183,23 @@ export default function SignInScreen() {
               placeholder="Code"
               placeholderTextColor={colors.textFaint}
               value={code}
-              onChangeText={(t) => setCode(t.replace(/\D/g, ''))}
+              onChangeText={(t) => {
+                const digits = t.replace(/\D/g, '');
+                setCode(digits);
+                // Pasted or autofilled from Mail: sign straight in.
+                if (digits.length === 6 && !busy) submitCode(digits);
+              }}
               keyboardType="number-pad"
               textContentType="oneTimeCode"
               autoComplete="one-time-code"
               maxLength={8}
               autoFocus
-              onSubmitEditing={submitCode}
+              onSubmitEditing={() => submitCode()}
               style={[s.input, s.codeInput]}
             />
             <PrimaryButton
               label="Sign in"
-              onPress={submitCode}
+              onPress={() => submitCode()}
               loading={busy === 'code'}
               disabled={!!busy || code.length < 6}
             />
@@ -228,6 +250,8 @@ function SocialButton(p: {
   disabled: boolean;
   onPress: () => void;
 }) {
+  const s = useS();
+  const colors = useColors();
   const apple = p.variant === 'apple';
   return (
     <Pressable
@@ -244,7 +268,7 @@ function SocialButton(p: {
   );
 }
 
-const s = StyleSheet.create({
+const useS = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 20, gap: 24 },
   content: { paddingHorizontal: 20, gap: 24 },
   h1: { color: colors.text, fontFamily: fonts.display, fontSize: 30, letterSpacing: -0.6 },
@@ -279,4 +303,4 @@ const s = StyleSheet.create({
   error: { color: colors.danger, fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20 },
   legal: { color: colors.textFaint, fontFamily: fonts.body, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   link: { color: colors.textDim, textDecorationLine: 'underline' },
-});
+}));
