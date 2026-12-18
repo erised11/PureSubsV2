@@ -4,11 +4,19 @@ import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'exp
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { prefetchProviders } from '../auth/cognito';
+import { LaunchIntro } from '../components/LaunchIntro';
 import { usePlusStore } from '../billing/plusStore';
 import { configurePurchases } from '../billing/purchases';
 import { useAuthStore } from '../store/authStore';
+import { useIntroStore } from '../store/introStore';
 import { FONT_ASSETS } from '../subtitles/fonts';
 import { usePrefsStore } from '../store/prefsStore';
+// Every per-account store registers on import, so all of them are known before the first account loads.
+import '../store/favoritesStore';
+import '../store/libraryStore';
+import '../store/phrasesStore';
+import '../store/styleStore';
 import { paletteFor, ThemeContext } from '../theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -30,10 +38,13 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
   const loadAuth = useAuthStore((s) => s.load);
   const startPlus = usePlusStore((s) => s.start);
+  const introDone = useIntroStore((s) => s.done);
+  const finishIntro = useIntroStore((s) => s.finish);
 
   useEffect(() => {
     configurePurchases();
     loadAuth().catch(() => {});
+    prefetchProviders();
     return startPlus();
   }, [loadAuth, startPlus]);
 
@@ -64,6 +75,7 @@ export default function RootLayout() {
               <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
               <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
+            {!introDone && <LaunchIntro onFinish={finishIntro} />}
           </ThemeProvider>
         </ThemeContext.Provider>
       </QueryClientProvider>

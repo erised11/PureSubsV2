@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { GUEST_SCOPE, registerScopedStore, scopedStorage } from './accountScope';
 
 export interface Prefs {
   /** The language being learned (OpenSubtitles code). Usually the film's audio; shown large on top. */
@@ -9,7 +9,7 @@ export interface Prefs {
   nativeLanguage: string;
   /** Recently chosen languages, most recent first; shown as quick chips. */
   recentLanguages: string[];
-  /** Whether first-launch onboarding has been completed or skipped. */
+  /** Whether the onboarding questions were answered (finished, not skipped). */
   onboarded: boolean;
   /** Language-learning features (translation line, phrases, word taps, learning rails). Off = plain subtitles. */
   learningMode: boolean;
@@ -42,6 +42,15 @@ export const DEFAULT_PREFS: Prefs = {
   keepInSync: false,
 };
 
+/**
+ * Whether to ask the onboarding questions on this launch: always when nobody is signed in, and for a
+ * signed-in account until it has answered them (skipping asks again next launch).
+ */
+export const needsOnboarding = (scope: string, onboarded: boolean) => scope === GUEST_SCOPE || !onboarded;
+
+/** A learning language that isn't `native`, for when the two would clash. */
+export const otherLanguage = (native: string) => (native === 'es' ? 'en' : 'es');
+
 const remember = (recent: string[], code: string) =>
   code ? [code, ...recent.filter((c) => c !== code)].slice(0, 5) : recent;
 
@@ -63,16 +72,24 @@ export const usePrefsStore = create<PrefsStore>()(
         set((s) => ({
           learningLanguage: code,
           // Learning and translation in the same language makes no sense: drop the translation.
-          nativeLanguage: s.nativeLanguage === code ? '' : s.nativeLanguage,
+          // (Without language learning the learning language isn't used, so there's no clash.)
+          nativeLanguage: s.learningMode && s.nativeLanguage === code ? '' : s.nativeLanguage,
           recentLanguages: remember(s.recentLanguages, code),
         })),
       setNativeLanguage: (code) =>
         set((s) => ({
-          nativeLanguage: code === s.learningLanguage ? '' : code,
+          nativeLanguage: s.learningMode && code === s.learningLanguage ? '' : code,
           recentLanguages: remember(s.recentLanguages, code),
         })),
       completeOnboarding: () => set({ onboarded: true }),
-      setLearningMode: (learningMode) => set({ learningMode }),
+      setLearningMode: (learningMode) =>
+        set((s) =>
+          // Subtitles-only users may have set their own language to the (unused) learning one: keep
+          // their language and move the learning one, rather than losing the translation line.
+          learningMode && s.nativeLanguage && s.nativeLanguage === s.learningLanguage
+            ? { learningMode, learningLanguage: otherLanguage(s.nativeLanguage) }
+            : { learningMode },
+        ),
       setAppearance: (appearance) => set({ appearance }),
       setPlatform: (platform) => set({ platform }),
       setKeepInSync: (keepInSync) => set({ keepInSync }),
@@ -80,8 +97,11 @@ export const usePrefsStore = create<PrefsStore>()(
     {
       name: 'puresubs-prefs',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => scopedStorage),
+      // Loaded per account by activateAccount().
+      skipHydration: true,
       migrate: migratePrefs,
     },
   ),
 );
+registerScopedStore(usePrefsStore);

@@ -54,6 +54,10 @@ resource "aws_cognito_user_pool" "main" {
     }
   }
 
+  lambda_config {
+    pre_sign_up = aws_lambda_function.pre_sign_up.arn
+  }
+
   deletion_protection = "ACTIVE"
 
   lifecycle {
@@ -124,7 +128,7 @@ resource "aws_cognito_user_pool_client" "app" {
 
   generate_secret = false
   explicit_auth_flows = [
-    "ALLOW_USER_AUTH",          # passwordless email codes
+    "ALLOW_USER_AUTH", # passwordless email codes
     "ALLOW_REFRESH_TOKEN_AUTH",
   ]
   enable_token_revocation       = true
@@ -149,4 +153,87 @@ resource "aws_cognito_user_pool_client" "app" {
   )
   callback_urls = var.callback_urls
   logout_urls   = var.logout_urls
+}
+
+# ── Pre sign-up trigger: one email = one account across email, Google and Apple ──────────────────
+# Source: backend/triggers/preSignUp.mjs (single file, AWS SDK from the runtime, so no build step).
+locals {
+  pre_sign_up_name = "${var.pool_name}-pre-signup"
+}
+
+data "archive_file" "pre_sign_up" {
+  type        = "zip"
+  output_path = "${path.root}/.build/pre-sign-up.zip"
+
+  source {
+    content  = file(var.pre_sign_up_source)
+    filename = "index.mjs"
+  }
+}
+
+resource "aws_iam_role" "pre_sign_up" {
+  name = local.pre_sign_up_name
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "pre_sign_up_logs" {
+  role       = aws_iam_role.pre_sign_up.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+# A separate policy resource (not inline in the role) so the pool → function → role chain has no cycle.
+resource "aws_iam_role_policy" "pre_sign_up_cognito" {
+  name = "link-accounts"
+  role = aws_iam_role.pre_sign_up.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "cognito-idp:ListUsers",
+        "cognito-idp:AdminLinkProviderForUser",
+        "cognito-idp:AdminCreateUser",
+        "cognito-idp:AdminSetUserPassword",
+        "cognito-idp:AdminDeleteUser",
+      ]
+      Resource = aws_cognito_user_pool.main.arn
+    }]
+  })
+}
+
+resource "aws_cloudwatch_log_group" "pre_sign_up" {
+  name              = "/aws/lambda/${local.pre_sign_up_name}"
+  retention_in_days = 30
+  tags              = var.tags
+}
+
+resource "aws_lambda_function" "pre_sign_up" {
+  function_name    = local.pre_sign_up_name
+  role             = aws_iam_role.pre_sign_up.arn
+  runtime          = "nodejs22.x"
+  handler          = "index.handler"
+  filename         = data.archive_file.pre_sign_up.output_path
+  source_code_hash = data.archive_file.pre_sign_up.output_base64sha256
+  # Cognito gives triggers 5 seconds; the extra memory mostly buys a faster cold start.
+  timeout     = 5
+  memory_size = 256
+
+  depends_on = [aws_cloudwatch_log_group.pre_sign_up, aws_iam_role_policy_attachment.pre_sign_up_logs]
+  tags       = var.tags
+}
+
+resource "aws_lambda_permission" "pre_sign_up" {
+  statement_id  = "AllowCognitoInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.pre_sign_up.function_name
+  principal     = "cognito-idp.amazonaws.com"
+  source_arn    = aws_cognito_user_pool.main.arn
 }

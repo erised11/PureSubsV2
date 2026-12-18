@@ -216,6 +216,13 @@ export function decodeJwt(token: string): Record<string, unknown> {
 // ── Google / Apple (hosted OAuth, authorization code + PKCE) ────────────────
 
 export type SocialProvider = 'Google' | 'SignInWithApple';
+/** In the order the sign-in screen shows them. */
+export const SOCIAL_PROVIDERS: readonly SocialProvider[] = ['SignInWithApple', 'Google'];
+
+/** Start checking which providers are switched on (cached), so the sign-in screen has the answer. */
+export function prefetchProviders(): void {
+  for (const p of SOCIAL_PROVIDERS) providerEnabled(p).catch(() => {});
+}
 
 export function socialSignInAvailable(): boolean {
   return !!cognitoConfig()?.domain;
@@ -240,6 +247,15 @@ export function providerEnabled(provider: SocialProvider): Promise<boolean> {
     providerChecks.set(provider, check);
   }
   return check;
+}
+
+/**
+ * The pre sign-up trigger links a new Google/Apple identity to the existing account for that email.
+ * Cognito then fails that one first sign-in with "Already found an entry for username …"; trying
+ * again signs straight into the linked account.
+ */
+export function isLinkedOnFirstSignIn(errorDescription: unknown): boolean {
+  return typeof errorDescription === 'string' && /already[\s+]found[\s+]an[\s+]entry/i.test(errorDescription);
 }
 
 export function authorizeUrl(p: {

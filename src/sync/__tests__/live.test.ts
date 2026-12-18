@@ -2,7 +2,7 @@ import { pinchSize } from '../../components/usePinchToResize';
 import { STYLE_LIMITS } from '../../store/styleStore';
 import { alignTranscript } from '../align';
 import { isContentWord, tokenize } from '../normalize';
-import { joinInt16, resampleInt16, whisperLanguage } from '../pcm';
+import { joinInt16, resampleInt16, rmsLevel, toMonoInt16, whisperLanguage, withTimeout } from '../pcm';
 import { correctionFor, MAX_CORRECTION_MS, MIN_CORRECTION_MS } from '../useKeepInSync';
 
 describe('pcm', () => {
@@ -18,6 +18,24 @@ describe('pcm', () => {
     expect(y.length).toBe(16_000);
     expect(y[0]).toBe(0);
     expect(resampleInt16(x, 16_000, 16_000)).toBe(x);
+  });
+
+  it('mixes interleaved stereo down to mono', () => {
+    const stereo = new Int16Array([100, 300, -200, 0, 7, 7]).buffer;
+    expect([...new Int16Array(toMonoInt16(stereo, 2))]).toEqual([200, -100, 7]);
+    expect(toMonoInt16(stereo, 1)).toBe(stereo);
+  });
+
+  it('measures loudness', () => {
+    expect(rmsLevel(new Int16Array(100))).toBe(0);
+    expect(rmsLevel(new Int16Array([16384, -16384]))).toBeCloseTo(0.5);
+  });
+
+  it('times out slow work with a clear message', async () => {
+    const stop = jest.fn();
+    await expect(withTimeout(new Promise(() => {}), 10, 'too slow', stop)).rejects.toThrow('too slow');
+    expect(stop).toHaveBeenCalled();
+    await expect(withTimeout(Promise.resolve(5), 1000, 'x')).resolves.toBe(5);
   });
 
   it('maps subtitle language codes to Whisper ones', () => {

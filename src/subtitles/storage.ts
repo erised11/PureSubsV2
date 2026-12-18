@@ -6,9 +6,13 @@ function subsDir(): Directory {
   return dir;
 }
 
-/** Filesystem-safe name for a library id. */
-export function fileNameFor(id: string): string {
-  return id.replace(/[^a-zA-Z0-9_-]/g, '_') + '.srt';
+/**
+ * Filesystem-safe, unique name for a library id. Unique per save, so two accounts on the same phone
+ * with the same title never share (or delete) each other's file.
+ */
+export function fileNameFor(id: string, now = Date.now()): string {
+  const unique = `${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return `${id.replace(/[^a-zA-Z0-9_-]/g, '_')}-${unique}.srt`;
 }
 
 export async function saveSubtitleFile(id: string, content: string): Promise<string> {
@@ -24,6 +28,14 @@ export async function readSubtitleFile(uri: string): Promise<string> {
 export function deleteSubtitleFile(uri: string): void {
   const f = new File(uri);
   if (f.exists) f.delete();
+}
+
+/** Delete a file that's been replaced by a new one; never throws. */
+export function deleteReplacedFile(oldUri: string | undefined, newUri: string | undefined): void {
+  if (!oldUri || oldUri === newUri) return;
+  try {
+    deleteSubtitleFile(oldUri);
+  } catch {}
 }
 
 /** Let the user pick an .srt/.vtt from the Files app. Returns its text and name, or null if cancelled. */

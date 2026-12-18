@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { registerScopedStore, scopedStorage } from './accountScope';
 import { DEFAULT_FONT, SUBTITLE_FONTS } from '../subtitles/fonts';
 import { isLightColor, normalizeHex } from '../utils/color';
 
@@ -237,7 +237,9 @@ export const useStyleStore = create<StyleStore>()(
     }),
     {
       name: 'puresubs-style',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => scopedStorage),
+      // Loaded per account by activateAccount().
+      skipHydration: true,
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StyleStore>;
         return {
@@ -250,3 +252,4 @@ export const useStyleStore = create<StyleStore>()(
     },
   ),
 );
+registerScopedStore(useStyleStore);

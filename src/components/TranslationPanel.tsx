@@ -7,6 +7,7 @@ import { useLibraryStore, type LibraryItem } from '../store/libraryStore';
 import { usePrefsStore } from '../store/prefsStore';
 import { languageName } from '../subtitles/languages';
 import { importTranslation } from '../subtitles/library';
+import { deleteReplacedFile } from '../subtitles/storage';
 import { ALIGN_VERSION, chooseMapping } from '../subtitles/trackAlign';
 import { downloadTranslation, titleRefOf } from '../subtitles/translationDownload';
 import type { Cue } from '../subtitles/types';
@@ -89,7 +90,14 @@ export function TranslationPanel({
   const confirmRemove = () =>
     Alert.alert('Remove the translation?', 'You can add it again any time.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => setSecondary(item.id, null) },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          deleteReplacedFile(item.secondary?.fileUri, undefined);
+          setSecondary(item.id, null);
+        },
+      },
     ]);
 
   return (

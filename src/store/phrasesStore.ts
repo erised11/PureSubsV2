@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { registerScopedStore, scopedStorage } from './accountScope';
 import type { Cue } from '../subtitles/types';
 
 /** A line (or a single word from it) saved while watching, for review later. */
@@ -52,9 +52,15 @@ export const usePhrasesStore = create<PhrasesStore>()(
       },
       remove: (id) => set((s) => ({ phrases: s.phrases.filter((x) => x.id !== id) })),
     }),
-    { name: 'puresubs-phrases', storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: 'puresubs-phrases',
+      storage: createJSONStorage(() => scopedStorage),
+      // Loaded per account by activateAccount().
+      skipHydration: true,
+    },
   ),
 );
+registerScopedStore(usePhrasesStore);
 
 /** Case- and accent-insensitive search over text, translation, word and title. */
 export function searchPhrases(phrases: Phrase[], query: string): Phrase[] {

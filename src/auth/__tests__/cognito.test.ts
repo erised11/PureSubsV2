@@ -1,4 +1,11 @@
-import { authorizeUrl, decodeJwt, refreshTokens, startEmailSignIn, verifyEmailCode } from '../cognito';
+import {
+  authorizeUrl,
+  decodeJwt,
+  isLinkedOnFirstSignIn,
+  refreshTokens,
+  startEmailSignIn,
+  verifyEmailCode,
+} from '../cognito';
 
 type Call = { target: string; body: Record<string, unknown> };
 
@@ -139,5 +146,14 @@ describe('providerEnabled', () => {
     })) as unknown as typeof fetch;
     await expect(providerEnabled('Google')).resolves.toBe(false);
     await expect(providerEnabled('SignInWithApple')).resolves.toBe(true);
+  });
+});
+
+describe('isLinkedOnFirstSignIn', () => {
+  it('spots the error Cognito returns right after linking an identity', () => {
+    expect(isLinkedOnFirstSignIn('Already found an entry for username google_1234 ')).toBe(true);
+    expect(isLinkedOnFirstSignIn('Already+found+an+entry+for+username+SignInWithApple_001')).toBe(true);
+    expect(isLinkedOnFirstSignIn('User cancelled login')).toBe(false);
+    expect(isLinkedOnFirstSignIn(undefined)).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { inProgress, sortedItems, useLibraryStore } from '../libraryStore';
-import { DEFAULT_PREFS, migratePrefs, usePrefsStore } from '../prefsStore';
+import { GUEST_SCOPE } from '../accountScope';
+import { DEFAULT_PREFS, migratePrefs, needsOnboarding, usePrefsStore } from '../prefsStore';
 import {
   activePreset,
   BUILTIN_PRESETS,
@@ -110,6 +111,15 @@ describe('prefsStore', () => {
     expect(usePrefsStore.getState()).toMatchObject({ learningLanguage: 'en', nativeLanguage: '' });
   });
 
+  it('lets subtitles-only users pick any language, and sorts out a clash when learning is turned on', () => {
+    const { setLearningMode, setNativeLanguage } = usePrefsStore.getState();
+    setLearningMode(false);
+    setNativeLanguage('en'); // same as the default (unused) learning language
+    expect(usePrefsStore.getState().nativeLanguage).toBe('en');
+    setLearningMode(true);
+    expect(usePrefsStore.getState()).toMatchObject({ learningMode: true, nativeLanguage: 'en', learningLanguage: 'es' });
+  });
+
   it('migrates the single language of version 0 to the learning language', () => {
     expect(migratePrefs({ language: 'de', recentLanguages: ['de', 'fr'] }, 0)).toEqual({
       ...DEFAULT_PREFS,
@@ -121,6 +131,13 @@ describe('prefsStore', () => {
       learningLanguage: 'it',
       onboarded: true,
     });
+  });
+
+  it('asks the onboarding questions when signed out, or until a signed-in account answers them', () => {
+    expect(needsOnboarding(GUEST_SCOPE, false)).toBe(true);
+    expect(needsOnboarding(GUEST_SCOPE, true)).toBe(true);
+    expect(needsOnboarding('user-1', false)).toBe(true);
+    expect(needsOnboarding('user-1', true)).toBe(false);
   });
 });
 

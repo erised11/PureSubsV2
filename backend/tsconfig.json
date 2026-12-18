@@ -12,6 +12,6 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["src/**/*", "api/**/*", "test/**/*", "../shared/*.ts"],
+  "include": ["src/**/*", "api/**/*", "test/**/*", "triggers/**/*", "../shared/*.ts"],
   "exclude": ["node_modules", "../shared/__tests__"]
 }

@@ -27,10 +27,14 @@ Values used below:
 
 ## Apple (about 15 minutes, in developer.apple.com → Certificates, IDs & Profiles)
 
-1. **Identifiers → App IDs → com.puresubs.app**: tick **Sign in with Apple**, leave it as the
-   primary App ID, and save.
-2. **Identifiers → + → Services IDs**: create `com.puresubs.app.signin` with the description
-   "PureSubs sign in". Open it, tick **Sign in with Apple**, then **Configure**:
+1. **Identifiers → App IDs → com.puresubs.app**: tick **Sign in with Apple**. If you open its
+   Edit/Configure, the only option is a server-to-server notification endpoint: leave it empty,
+   keep "Enable as a primary App ID", and save. (The domain and return URL fields are not here;
+   they're on the Services ID in the next step.)
+2. **Identifiers → +** (blue plus next to "Identifiers"), choose **Services IDs** (not App IDs),
+   Continue. Description "PureSubs sign in", identifier `com.puresubs.app.signin`, Register.
+   Back on the Identifiers list, switch the filter at the top right from **App IDs** to
+   **Services IDs** to see it. Open it, tick **Sign in with Apple**, then **Configure** next to it:
    - Primary App ID: `com.puresubs.app`
    - Domains: `puresubs.auth.us-east-1.amazoncognito.com`
    - Return URLs: `https://puresubs.auth.us-east-1.amazoncognito.com/oauth2/idpresponse`
@@ -61,10 +65,20 @@ AWS_PROFILE=terraform-admin terraform apply
 
 No app rebuild is needed. The app finds the new providers the next time the sign-in screen opens.
 
-## Known gap: same email, different sign-in method
+## Same email, different sign-in method
 
-Cognito makes a separate user for each sign-in method. If someone signs in by email code and later
-with Google using the same address, they get a second account with its own free titles, and Plus
-doesn't carry over. The usual fix is a small pre-sign-up Lambda that links the Google/Apple identity
-to the existing email user (`AdminLinkProviderForUser`). Add it before launch if people are likely
-to switch methods.
+One email address is one account, whichever way someone signs in. Cognito would otherwise make a
+separate user for each Google/Apple identity, so a pre sign-up Lambda
+(`backend/triggers/preSignUp.mjs`, deployed by the cognito module) links them:
+
+- Google/Apple with an email that already has an account: the identity is linked to it, so the user
+  keeps the same id, Plus subscription and library.
+- Google/Apple first: an email account is created underneath and the identity linked to it, so a
+  later sign-in by email code lands in the same account.
+- Only verified emails are linked (Google's `email_verified`; Apple only shares verified addresses).
+  An email sign-up that was never confirmed is replaced, not linked.
+- Apple's "Hide My Email" relay addresses don't match the real email, so those stay separate accounts.
+
+Cognito quirk: right after linking, that first Google/Apple sign-in comes back with "Already found
+an entry for username". The app retries once automatically (Google usually goes straight through;
+Apple may ask the user to tap Continue again). Logs: CloudWatch `/aws/lambda/puresubs-users-pre-signup`.

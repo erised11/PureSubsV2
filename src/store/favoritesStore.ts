@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { registerScopedStore, scopedStorage } from './accountScope';
 import type { TitleSummary } from '../api/tmdb';
 
 /** A saved movie or show: enough to draw its poster and open it without another request. */
@@ -42,9 +42,15 @@ export const useFavoritesStore = create<FavoritesStore>()(
         return true;
       },
     }),
-    { name: 'puresubs-favorites', storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: 'puresubs-favorites',
+      storage: createJSONStorage(() => scopedStorage),
+      // Loaded per account by activateAccount().
+      skipHydration: true,
+    },
   ),
 );
+registerScopedStore(useFavoritesStore);
 
 /** Newest first, shaped like search results so poster rails can show them. */
 export function favoriteList(titles: Record<string, FavoriteTitle>): TitleSummary[] {

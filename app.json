@@ -44,6 +44,15 @@
           "enableBackgroundRecording": false,
           "recordAudioAndroid": true
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B0B0F",
+          "dark": {
+            "backgroundColor": "#0B0B0F"
+          }
+        }
       ]
     ],
     "scheme": "puresubs",

@@ -17,6 +17,8 @@ module "cognito" {
   apple_team_id     = var.apple_team_id
   apple_key_id      = var.apple_key_id
   apple_private_key = var.apple_private_key
+
+  pre_sign_up_source = "${path.root}/../../../backend/triggers/preSignUp.mjs"
 }
 
 # ── DynamoDB ──────────────────────────────────────────────────────────────────

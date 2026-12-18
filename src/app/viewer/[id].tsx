@@ -32,7 +32,7 @@ import { ALIGN_VERSION, chooseMapping, IDENTITY_MAPPING, pairedCue } from '../..
 import type { Cue } from '../../subtitles/types';
 import { useAutoSync } from '../../sync/useAutoSync';
 import { useKeepInSync } from '../../sync/useKeepInSync';
-import { useWhisperTranscriber } from '../../sync/useWhisperTranscriber';
+import { preloadWhisper, useWhisperTranscriber } from '../../sync/useWhisperTranscriber';
 import { createStyles, darkColors, fonts, lightColors, radius, ThemeContext, useColors } from '../../theme';
 import { isLightColor } from '../../utils/color';
 
@@ -239,6 +239,12 @@ function Viewer({ item, cues, translationCues }: { item: LibraryItem; cues: Cue[
   const onSynced = useCallback((mediaAtWall: number, wall: number) => pb.resyncTo(mediaAtWall, wall), [pb]);
   const transcriber = useWhisperTranscriber(item.language);
   const sync = useAutoSync({ cues, getMediaTime, onSynced, transcriber });
+  // Get speech recognition ready while the user finds their place, so tapping sync starts listening
+  // straight away. Only if the model is already downloaded; after the opening animation.
+  useEffect(() => {
+    const t = setTimeout(preloadWhisper, 1500);
+    return () => clearTimeout(t);
+  }, []);
   useKeepInSync({
     enabled: keepInSync,
     // Not while a manual sync is using the microphone, and only while the film is running.

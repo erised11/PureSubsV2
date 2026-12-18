@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   cognitoConfig,
   providerEnabled,
+  SOCIAL_PROVIDERS,
   socialSignInAvailable,
   startEmailSignIn,
   verifyEmailCode,
@@ -36,15 +37,21 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState<null | 'email' | 'code' | SocialProvider>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  /** Social providers Cognito actually has switched on (null while checking). */
-  const [providers, setProviders] = useState<SocialProvider[] | null>(() => (socialSignInAvailable() ? null : []));
+  /**
+   * Social providers to show. Shown straight away when the build has a sign-in domain, then hidden if
+   * the background check finds one switched off in Cognito (so the screen never starts email-only).
+   */
+  const [providers, setProviders] = useState<SocialProvider[]>(() =>
+    socialSignInAvailable() ? [...SOCIAL_PROVIDERS] : [],
+  );
 
   useEffect(() => {
     // Coming back? Start with the email used last time.
     getLastEmail().then((e) => e && setEmail((cur) => cur || e));
     if (!socialSignInAvailable()) return;
-    const all: SocialProvider[] = ['SignInWithApple', 'Google'];
-    Promise.all(all.map(providerEnabled)).then((ok) => setProviders(all.filter((_, i) => ok[i])));
+    Promise.all(SOCIAL_PROVIDERS.map(providerEnabled)).then((ok) =>
+      setProviders(SOCIAL_PROVIDERS.filter((_, i) => ok[i])),
+    );
   }, []);
 
   const done = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -120,7 +127,7 @@ export default function SignInScreen() {
           </Text>
         </View>
 
-        {!step && !!providers?.length && (
+        {!step && providers.length > 0 && (
           <View style={{ gap: 12 }}>
             {providers.includes('SignInWithApple') && (
               <SocialButton

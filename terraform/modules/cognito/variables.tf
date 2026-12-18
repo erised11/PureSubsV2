@@ -60,6 +60,11 @@ variable "apple_private_key" {
   description = "Contents of the Sign in with Apple .p8 key"
 }
 
+variable "pre_sign_up_source" {
+  type        = string
+  description = "Path to the pre sign-up trigger (backend/triggers/preSignUp.mjs)"
+}
+
 variable "tags" {
   type    = map(string)
   default = {}

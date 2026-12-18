@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { registerScopedStore, scopedStorage } from './accountScope';
 import type { MediaType } from '../api/tmdb';
 import type { TrackMapping } from '../subtitles/trackAlign';
 
@@ -117,9 +117,15 @@ export const useLibraryStore = create<LibraryStore>()(
           return { items: rest };
         }),
     }),
-    { name: 'puresubs-library', storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: 'puresubs-library',
+      storage: createJSONStorage(() => scopedStorage),
+      // Loaded per account by activateAccount().
+      skipHydration: true,
+    },
   ),
 );
+registerScopedStore(useLibraryStore);
 
 /** Most recently used first. */
 export function sortedItems(items: Record<string, LibraryItem>): LibraryItem[] {

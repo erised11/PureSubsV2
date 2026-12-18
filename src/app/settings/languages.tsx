@@ -66,7 +66,7 @@ export default function LanguagesScreen() {
         title="I speak…"
         value={native}
         noneLabel="No translation"
-        exclude={learning}
+        exclude={learningMode ? learning : undefined}
         onSelect={setNative}
         onClose={() => setSheet(null)}
       />

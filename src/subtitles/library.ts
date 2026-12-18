@@ -1,6 +1,6 @@
 import { useLibraryStore, type LibraryItem, type SecondaryTrack } from '../store/libraryStore';
 import { parseSubtitles } from './parse';
-import { pickSubtitleFile, readSubtitleFile, saveSubtitleFile } from './storage';
+import { deleteReplacedFile, pickSubtitleFile, readSubtitleFile, saveSubtitleFile } from './storage';
 import { ALIGN_VERSION, chooseMapping } from './trackAlign';
 import type { Cue } from './types';
 
@@ -47,7 +47,11 @@ export async function addSubtitleToLibrary(
   const cues = parseOrThrow(content);
   const secondary = translation ? await buildTranslation(meta.id, cues, translation) : undefined;
   const fileUri = await saveSubtitleFile(meta.id, content);
-  return useLibraryStore.getState().add({ ...meta, fileUri, durationMs: cues[cues.length - 1].end, secondary });
+  const previous = useLibraryStore.getState().items[meta.id];
+  const item = useLibraryStore.getState().add({ ...meta, fileUri, durationMs: cues[cues.length - 1].end, secondary });
+  deleteReplacedFile(previous?.fileUri, item.fileUri);
+  deleteReplacedFile(previous?.secondary?.fileUri, item.secondary?.fileUri);
+  return item;
 }
 
 /** Attach (or replace) the translation track of an existing library item. */
@@ -57,6 +61,7 @@ export async function setTranslation(itemId: string, translation: TranslationInp
   const mainCues = parseSubtitles(await readSubtitleFile(item.fileUri));
   const track = await buildTranslation(itemId, mainCues, translation);
   useLibraryStore.getState().setSecondary(itemId, track);
+  deleteReplacedFile(item.secondary?.fileUri, track.fileUri);
   return track;
 }
 

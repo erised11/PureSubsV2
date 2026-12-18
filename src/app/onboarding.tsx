@@ -13,15 +13,24 @@ import { demoFor, sampleLines } from '../subtitles/demo';
 import { COMMON_LANGUAGE_CODES, deviceLanguage, languageName, LANGUAGES } from '../subtitles/languages';
 import { createStyles, fonts, radius, useColors } from '../theme';
 
-type Step = 'native' | 'learning' | 'ready';
+type Step = 'purpose' | 'native' | 'learning' | 'ready';
+type Mode = 'learning' | 'subtitles';
 
-/** First launch: "I speak…", "I'm learning…", then a quick look at dual subtitles. */
+/**
+ * First launch: subtitles only or language learning, "I speak…", "I'm learning…" (learning only),
+ * then a quick look at how the subtitles will appear.
+ */
 export default function OnboardingScreen() {
   const s = useS();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const prefs = usePrefsStore();
-  const [step, setStep] = useState<Step>('native');
+  const [step, setStep] = useState<Step>('purpose');
+  const [mode, setMode] = useState<Mode>(() => (prefs.learningMode ? 'learning' : 'subtitles'));
+  const learningOn = mode === 'learning';
+  const steps: Step[] = learningOn ? ['purpose', 'native', 'learning', 'ready'] : ['purpose', 'native', 'ready'];
+  const next = () => setStep(steps[Math.min(steps.indexOf(step) + 1, steps.length - 1)]);
+  const back = () => setStep(steps[Math.max(steps.indexOf(step) - 1, 0)]);
   const [native, setNative] = useState(() => prefs.nativeLanguage || deviceLanguage() || 'en');
   const [learning, setLearning] = useState(() =>
     prefs.learningLanguage && prefs.learningLanguage !== native
@@ -33,21 +42,21 @@ export default function OnboardingScreen() {
   const [sheet, setSheet] = useState(false);
 
   const finish = (openDemo: boolean) => {
-    prefs.setLearningLanguage(learning);
+    prefs.setLearningMode(learningOn);
+    if (learningOn) prefs.setLearningLanguage(learning);
     prefs.setNativeLanguage(native);
     prefs.completeOnboarding();
     router.back();
     if (openDemo) {
-      const demo = demoFor(learning, native);
+      // Subtitles only: a single track in their own language.
+      const demo = learningOn ? demoFor(learning, native) : demoFor(native, '');
       addSubtitleToLibrary(demo.srt, demo.meta, demo.translation)
         .then((item) => router.push({ pathname: '/viewer/[id]', params: { id: item.id } }))
         .catch(() => {});
     }
   };
-  const skip = () => {
-    prefs.completeOnboarding();
-    router.back();
-  };
+  // Skipping isn't answering: the questions come back next launch.
+  const skip = () => router.back();
 
   const picking = step === 'native' ? native : learning;
   const setPicking = (code: string) => {
@@ -63,13 +72,13 @@ export default function OnboardingScreen() {
   const quick = [...new Set([...COMMON_LANGUAGE_CODES, native, learning])].filter(
     (c) => !!c && (step === 'native' || c !== native),
   );
-  const sample = sampleLines(learning, native);
+  const sample = learningOn ? sampleLines(learning, native) : sampleLines(native, '');
 
   return (
     <View style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
       <View style={s.top}>
         <View style={s.dots}>
-          {(['native', 'learning', 'ready'] as Step[]).map((st) => (
+          {steps.map((st) => (
             <View key={st} style={[s.dot, st === step && s.dotOn]} />
           ))}
         </View>
@@ -81,11 +90,22 @@ export default function OnboardingScreen() {
       {step === 'ready' ? (
         <View style={s.body}>
           <Text style={s.kicker}>PureSubs</Text>
-          <Text style={s.h1}>Learn {languageName(learning)} with anything you watch</Text>
-          <Text style={s.lead}>
-            Your phone shows the {languageName(learning)} subtitles with {languageName(native)} underneath, in sync with
-            the film on your TV or in the cinema.
-          </Text>
+          {learningOn ? (
+            <>
+              <Text style={s.h1}>Learn {languageName(learning)} with anything you watch</Text>
+              <Text style={s.lead}>
+                Your phone shows the {languageName(learning)} subtitles with {languageName(native)} underneath, in sync
+                with the film on your TV or in the cinema.
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={s.h1}>Subtitles for anything you watch</Text>
+              <Text style={s.lead}>
+                Your phone shows {languageName(native)} subtitles in sync with the film on your TV or in the cinema.
+              </Text>
+            </>
+          )}
           <View style={s.preview}>
             <DualSubtitle
               main={{ lines: [sample.main], italic: false, cue: null }}
@@ -97,23 +117,58 @@ export default function OnboardingScreen() {
               onReveal={() => {}}
             />
           </View>
-          <View style={s.features}>
-            <Feature icon="eye-off-outline" text="Hide the translation to test yourself; tap to peek." />
-            <Feature icon="bookmark-outline" text="Hold a line or tap a word to save it to Phrases." />
-            <Feature icon="time-outline" text="Missed a line? Recent lines has the last 30." />
-          </View>
+          {learningOn ? (
+            <View style={s.features}>
+              <Feature icon="eye-off-outline" text="Hide the translation to test yourself; tap to peek." />
+              <Feature icon="bookmark-outline" text="Hold a line or tap a word to save it to Phrases." />
+              <Feature icon="time-outline" text="Missed a line? Recent lines has the last 30." />
+            </View>
+          ) : (
+            <View style={s.features}>
+              <Feature icon="ear-outline" text="Auto-sync listens to the film and lines the subtitles up." />
+              <Feature icon="text-outline" text="Pick the font, size and colours that suit the room." />
+              <Feature icon="time-outline" text="Missed a line? Recent lines has the last 30." />
+              <Text style={s.hint}>You can turn on language learning any time in Account.</Text>
+            </View>
+          )}
           <View style={{ gap: 10, marginTop: 'auto' }}>
             <PrimaryButton label="Try the demo" icon="play" onPress={() => finish(true)} />
             <GhostButton label="Start exploring" onPress={() => finish(false)} />
+          </View>
+        </View>
+      ) : step === 'purpose' ? (
+        <View style={s.body}>
+          <Text style={s.h1}>How will you use PureSubs?</Text>
+          <Text style={s.lead}>You can change this any time in Account.</Text>
+          <View style={{ gap: 12, paddingVertical: 8 }}>
+            <ModeOption
+              icon="film-outline"
+              title="Just subtitles"
+              body="Subtitles in your own language, in sync with the film or show you’re watching."
+              selected={!learningOn}
+              onPress={() => setMode('subtitles')}
+            />
+            <ModeOption
+              icon="school-outline"
+              title="Subtitles and language learning"
+              body="The film’s language with a translation underneath, plus tap-a-word, saved phrases and films picked for your language."
+              selected={learningOn}
+              onPress={() => setMode('learning')}
+            />
+          </View>
+          <View style={{ marginTop: 'auto' }}>
+            <PrimaryButton label="Continue" onPress={next} />
           </View>
         </View>
       ) : (
         <View style={s.body}>
           <Text style={s.h1}>{step === 'native' ? 'I speak…' : 'I’m learning…'}</Text>
           <Text style={s.lead}>
-            {step === 'native'
-              ? 'Your own language, for the translation line.'
-              : 'The language of the films you’ll watch. It shows on top, and auto-sync listens for it.'}
+            {step === 'learning'
+              ? 'The language of the films you’ll watch. It shows on top, and auto-sync listens for it.'
+              : learningOn
+                ? 'Your own language, for the translation line.'
+                : 'The language you want your subtitles in.'}
           </Text>
           <ScrollView contentContainerStyle={s.grid} style={{ flexGrow: 0 }}>
             {quick.map((code) => {
@@ -138,12 +193,8 @@ export default function OnboardingScreen() {
             </Pressable>
           </ScrollView>
           <View style={{ marginTop: 'auto', gap: 10 }}>
-            <PrimaryButton
-              label="Continue"
-              onPress={() => setStep(step === 'native' ? 'learning' : 'ready')}
-              disabled={!picking}
-            />
-            {step === 'learning' && <GhostButton label="Back" onPress={() => setStep('native')} />}
+            <PrimaryButton label="Continue" onPress={next} disabled={!picking} />
+            <GhostButton label="Back" onPress={back} />
           </View>
         </View>
       )}
@@ -157,6 +208,31 @@ export default function OnboardingScreen() {
         onClose={() => setSheet(false)}
       />
     </View>
+  );
+}
+
+function ModeOption(p: { icon: IconName; title: string; body: string; selected: boolean; onPress: () => void }) {
+  const s = useS();
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected: p.selected }}
+      accessibilityLabel={p.title}
+      onPress={p.onPress}
+      style={[s.mode, p.selected && s.optionOn]}
+    >
+      <Ionicons name={p.icon} size={24} color={p.selected ? colors.accent : colors.textMuted} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[s.modeTitle, p.selected && { color: colors.text }]}>{p.title}</Text>
+        <Text style={s.modeBody}>{p.body}</Text>
+      </View>
+      <Ionicons
+        name={p.selected ? 'radio-button-on' : 'radio-button-off'}
+        size={22}
+        color={p.selected ? colors.accent : colors.borderStrong}
+      />
+    </Pressable>
   );
 }
 
@@ -198,6 +274,19 @@ const useS = createStyles((colors) => ({
   optionName: { color: colors.textDim, fontFamily: fonts.bodySemi, fontSize: 15 },
   optionNative: { color: colors.textFaint, fontFamily: fonts.body, fontSize: 12 },
   more: { flexDirection: 'row', alignItems: 'center', gap: 8, borderStyle: 'dashed' },
+  mode: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modeTitle: { color: colors.textDim, fontFamily: fonts.bodySemi, fontSize: 16 },
+  modeBody: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
+  hint: { color: colors.textFaint, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
   preview: {
     backgroundColor: colors.black,
     borderRadius: radius.xl,
