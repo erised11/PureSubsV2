@@ -9,15 +9,15 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { darkColors, fonts } from '../theme';
+import { lightColors, fonts } from '../theme';
 
 const WORD = 'PURESUBS';
-const BG = darkColors.bg; // matches the native splash, so the hand-off is invisible
+const BG = lightColors.bg; // matches the native splash, so the hand-off is invisible
 
 /**
  * The cold-start intro, drawn over the app as it loads.
  *
- * A projector-amber subtitle line draws across a dark screen, PURESUBS rises up from behind it letter
+ * An amber subtitle line draws across a paper screen, PURESUBS rises up from behind it letter
  * by letter. Then the camera pushes into the wordmark while the screen splits open along the subtitle
  * line, like letterbox bars, and the app shows through. A tap skips ahead to the push-in. With Reduce Motion on, it simply fades.
  */
@@ -136,7 +136,7 @@ export function LaunchIntro({ onFinish }: { onFinish: () => void }) {
                     {
                       fontSize,
                       lineHeight: lineH,
-                      color: darkColors.text,
+                      color: lightColors.text,
                       opacity: letters[i],
                       transform: [{ translateY: letters[i].interpolate({ inputRange: [0, 1], outputRange: [lineH, 0] }) }],
                     },
@@ -167,8 +167,8 @@ const styles = StyleSheet.create({
     height: 3,
     marginTop: 8,
     borderRadius: 2,
-    backgroundColor: darkColors.accent,
-    shadowColor: darkColors.accent,
+    backgroundColor: lightColors.accent,
+    shadowColor: lightColors.accent,
     shadowOpacity: 0.9,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 0 },

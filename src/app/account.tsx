@@ -47,6 +47,8 @@ export default function AccountScreen() {
               value={prefs.learningMode}
               onValueChange={prefs.setLearningMode}
               trackColor={{ true: colors.accent, false: colors.borderStrong }}
+              ios_backgroundColor={colors.borderStrong}
+              thumbColor="#FFFFFF"
             />
           </Row>
         </Group>

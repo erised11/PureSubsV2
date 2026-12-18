@@ -108,6 +108,8 @@ export function SyncSheet({
                 value={keepInSync}
                 onValueChange={onKeepInSync}
                 trackColor={{ true: colors.accent, false: colors.borderStrong }}
+                ios_backgroundColor={colors.borderStrong}
+                thumbColor="#FFFFFF"
               />
             </View>
           )}

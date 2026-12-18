@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.puresubs.app",
@@ -19,7 +19,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F6F4EF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -48,15 +48,15 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0B0B0F",
+          "backgroundColor": "#F6F4EF",
           "dark": {
-            "backgroundColor": "#0B0B0F"
+            "backgroundColor": "#F6F4EF"
           }
         }
       ]
     ],
     "scheme": "puresubs",
-    "backgroundColor": "#0B0B0F",
+    "backgroundColor": "#F6F4EF",
     "experiments": {
       "typedRoutes": true
     },

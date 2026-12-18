@@ -37,7 +37,7 @@ export const DEFAULT_PREFS: Prefs = {
   recentLanguages: [],
   onboarded: false,
   learningMode: true,
-  appearance: 'dark',
+  appearance: 'light',
   platform: '',
   keepInSync: false,
 };

@@ -121,6 +121,8 @@ export function TranslationPanel({
               value={!item.hideSecondary}
               onValueChange={(v) => setHide(item.id, !v)}
               trackColor={{ true: colors.accent, false: colors.borderStrong }}
+              ios_backgroundColor={colors.borderStrong}
+              thumbColor="#FFFFFF"
             />
           </View>
 

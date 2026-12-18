@@ -7,6 +7,7 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { imageUrl, popularInLanguage, trending, type TitleSummary } from '../../api/tmdb';
 import { openTitle, PosterArt, PosterCard, POSTER_H, POSTER_W } from '../../components/PosterCard';
+import { BrandMark } from '../../components/BrandMark';
 import { AccountButton, ThemeToggle } from '../../components/HeaderButtons';
 import { EmptyState, IconButton, SectionHeader, Skeleton } from '../../components/ui';
 import { favoriteList, useFavoritesStore } from '../../store/favoritesStore';
@@ -63,9 +64,7 @@ export default function DiscoverScreen() {
     >
       <View style={s.header}>
         <View style={s.brand}>
-          <View style={s.logo}>
-            <Ionicons name="chatbox-ellipses" size={17} color={colors.accentInk} />
-          </View>
+          <BrandMark width={38} />
           <Text style={s.brandText}>PureSubs</Text>
         </View>
         <View style={s.headerButtons}>
@@ -236,14 +235,6 @@ const useS = createStyles((colors) => ({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   seeAll: { color: colors.accentBright, fontFamily: fonts.bodySemi, fontSize: 14 },
-  logo: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   brandText: { color: colors.text, fontFamily: fonts.display, fontSize: 24, letterSpacing: -0.5 },
   heroBox: {
     marginHorizontal: 20,
